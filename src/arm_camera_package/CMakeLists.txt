@@ -5,11 +5,77 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# find dependencies
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 find_package(ament_cmake REQUIRED)
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(CURL REQUIRED)
+find_package(PkgConfig REQUIRED)
+find_package(yaml-cpp REQUIRED)
+
+pkg_check_modules(GSTREAMER REQUIRED gstreamer-1.0 gstreamer-app-1.0)
+
+add_library(arm_camera_core
+  src/camera_node_base.cpp
+  src/camera_stream_base.cpp
+  src/http_camera_controller.cpp
+)
+
+target_include_directories(arm_camera_core
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+    ${GSTREAMER_INCLUDE_DIRS}
+)
+
+target_compile_options(arm_camera_core PRIVATE ${GSTREAMER_CFLAGS_OTHER})
+target_link_directories(arm_camera_core PRIVATE ${GSTREAMER_LIBRARY_DIRS})
+
+target_link_libraries(arm_camera_core
+  ${GSTREAMER_LIBRARIES}
+  CURL::libcurl
+  yaml-cpp
+)
+
+ament_target_dependencies(arm_camera_core
+  rclcpp
+  std_msgs
+)
+
+add_executable(arm_camera_node
+  src/arm_camera_node.cpp
+)
+
+target_link_libraries(arm_camera_node
+  arm_camera_core
+)
+
+ament_target_dependencies(arm_camera_node
+  rclcpp
+  std_msgs
+)
+
+install(
+  TARGETS arm_camera_core arm_camera_node
+  EXPORT export_${PROJECT_NAME}
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION lib/${PROJECT_NAME}
+)
+
+install(DIRECTORY include/
+  DESTINATION include
+)
+
+install(DIRECTORY config
+  DESTINATION share/${PROJECT_NAME}
+)
+
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
+ament_export_dependencies(rclcpp std_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

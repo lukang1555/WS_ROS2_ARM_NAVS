@@ -1,0 +1,314 @@
+#include "arm_camera_package/camera_stream_base.hpp"
+
+#include <algorithm>
+#include <iostream>
+#include <mutex>
+#include <sstream>
+
+namespace arm_camera_package
+{
+    namespace
+    {
+        std::once_flag gstreamer_init_once;
+
+        std::string escape_for_pipeline(const std::string &value)
+        {
+            std::string escaped;
+            escaped.reserve(value.size() + 8);
+            for (const char ch : value)
+            {
+                if (ch == '\\' || ch == '"')
+                {
+                    escaped.push_back('\\');
+                }
+                escaped.push_back(ch);
+            }
+            return escaped;
+        }
+    } // namespace
+
+    CameraStreamBase::CameraStreamBase(
+        std::string device_id,
+        std::string stream_uri,
+        StreamFrameCallback callback,
+        bool prefer_deepstream_decoder)
+        : device_id_(std::move(device_id)),
+          stream_uri_(std::move(stream_uri)),
+          callback_(std::move(callback)),
+          prefer_deepstream_decoder_(prefer_deepstream_decoder)
+    {
+    }
+
+    CameraStreamBase::~CameraStreamBase()
+    {
+        stop();
+    }
+
+    bool CameraStreamBase::start(std::string *error_msg)
+    {
+        if (running_.load())
+        {
+            return true;
+        }
+
+        std::call_once(gstreamer_init_once, []()
+                       { gst_init(nullptr, nullptr); });
+
+        std::string local_error;
+        if (!try_start_with_pipeline(make_pipeline(), &local_error))
+        {
+            if (error_msg != nullptr)
+            {
+                *error_msg = local_error;
+            }
+            return false;
+        }
+
+        stop_bus_.store(false);
+        bus_thread_ = std::thread(&CameraStreamBase::monitor_bus, this);
+        return true;
+    }
+
+    void CameraStreamBase::stop()
+    {
+        stop_bus_.store(true);
+        if (bus_thread_.joinable())
+        {
+            bus_thread_.join();
+        }
+
+        if (pipeline_ != nullptr)
+        {
+            gst_element_set_state(pipeline_, GST_STATE_NULL);
+        }
+
+        if (app_sink_ != nullptr)
+        {
+            gst_object_unref(app_sink_);
+            app_sink_ = nullptr;
+        }
+
+        if (pipeline_ != nullptr)
+        {
+            gst_object_unref(pipeline_);
+            pipeline_ = nullptr;
+        }
+
+        running_.store(false);
+    }
+
+    bool CameraStreamBase::is_running() const
+    {
+        return running_.load();
+    }
+
+    GstFlowReturn CameraStreamBase::on_new_sample(GstAppSink *sink, gpointer user_data)
+    {
+        auto *self = static_cast<CameraStreamBase *>(user_data);
+        if (self == nullptr)
+        {
+            return GST_FLOW_ERROR;
+        }
+
+        GstSample *sample = gst_app_sink_pull_sample(sink);
+        if (sample == nullptr)
+        {
+            return GST_FLOW_ERROR;
+        }
+
+        const GstFlowReturn flow = self->handle_sample(sample);
+        gst_sample_unref(sample);
+        return flow;
+    }
+
+    GstFlowReturn CameraStreamBase::handle_sample(GstSample *sample)
+    {
+        if (sample == nullptr)
+        {
+            return GST_FLOW_ERROR;
+        }
+
+        int width = 0;
+        int height = 0;
+
+        const GstCaps *caps = gst_sample_get_caps(sample);
+        if (caps != nullptr && gst_caps_get_size(caps) > 0)
+        {
+            const GstStructure *structure = gst_caps_get_structure(caps, 0);
+            gst_structure_get_int(structure, "width", &width);
+            gst_structure_get_int(structure, "height", &height);
+        }
+
+        GstBuffer *buffer = gst_sample_get_buffer(sample);
+
+        FrameMeta frame;
+        frame.device_id = device_id_;
+        frame.frame_index = ++frame_index_;
+        frame.width = width;
+        frame.height = height;
+        frame.pts_ns =
+            (buffer != nullptr && GST_BUFFER_PTS_IS_VALID(buffer)) ? static_cast<int64_t>(GST_BUFFER_PTS(buffer))
+                                                                   : 0;
+        frame.received_stamp = rclcpp::Clock(RCL_SYSTEM_TIME).now();
+
+        if (callback_)
+        {
+            callback_(frame);
+        }
+
+        return GST_FLOW_OK;
+    }
+
+    bool CameraStreamBase::try_start_with_pipeline(
+        const std::string &pipeline_desc,
+        std::string *error_msg)
+    {
+        GError *parse_error = nullptr;
+        GstElement *candidate_pipeline = gst_parse_launch(pipeline_desc.c_str(), &parse_error);
+
+        if (candidate_pipeline == nullptr)
+        {
+            if (error_msg != nullptr)
+            {
+                *error_msg = (parse_error != nullptr) ? parse_error->message : "gst_parse_launch failed";
+            }
+            if (parse_error != nullptr)
+            {
+                g_error_free(parse_error);
+            }
+            return false;
+        }
+
+        GstElement *candidate_sink = gst_bin_get_by_name(GST_BIN(candidate_pipeline), "camera_sink");
+        if (candidate_sink == nullptr)
+        {
+            if (error_msg != nullptr)
+            {
+                *error_msg = "appsink named 'camera_sink' was not found in pipeline";
+            }
+            gst_object_unref(candidate_pipeline);
+            return false;
+        }
+
+        GstAppSink *app_sink = GST_APP_SINK(candidate_sink);
+        gst_app_sink_set_emit_signals(app_sink, true);
+        gst_app_sink_set_drop(app_sink, true);
+        gst_app_sink_set_max_buffers(app_sink, 1);
+        g_signal_connect(app_sink, "new-sample", G_CALLBACK(CameraStreamBase::on_new_sample), this);
+
+        const auto state_ret = gst_element_set_state(candidate_pipeline, GST_STATE_PLAYING);
+        if (state_ret == GST_STATE_CHANGE_FAILURE)
+        {
+            if (error_msg != nullptr)
+            {
+                *error_msg = "pipeline failed to enter PLAYING state";
+            }
+            gst_object_unref(candidate_sink);
+            gst_object_unref(candidate_pipeline);
+            return false;
+        }
+
+        pipeline_ = candidate_pipeline;
+        app_sink_ = candidate_sink;
+        frame_index_ = 0;
+        running_.store(true);
+        return true;
+    }
+
+    std::string CameraStreamBase::make_pipeline() const
+    {
+        const std::string uri = escape_for_pipeline(stream_uri_);
+        std::ostringstream ss;
+        if (prefer_deepstream_decoder_)
+        {
+            ss << "rtspsrc location=" << uri << " protocols=tcp latency=100 ! "
+               << "rtph264depay ! h264parse ! nvv4l2decoder ! nvvideoconvert ! "
+               << "video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR ! "
+               << "appsink name=camera_sink sync=false emit-signals=true max-buffers=1 drop=true";
+        }
+        else
+        {
+            ss << "rtspsrc location=" << uri << " protocols=tcp latency=100 ! "
+               << "rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR ! "
+               << "appsink name=camera_sink sync=false emit-signals=true max-buffers=1 drop=true";
+        }
+        return ss.str();
+    }
+
+    void CameraStreamBase::monitor_bus()
+    {
+        if (pipeline_ == nullptr)
+        {
+            return;
+        }
+
+        GstBus *bus = gst_element_get_bus(pipeline_);
+        if (bus == nullptr)
+        {
+            return;
+        }
+
+        while (!stop_bus_.load())
+        {
+            GstMessage *message = gst_bus_timed_pop_filtered(
+                bus,
+                100 * GST_MSECOND,
+                static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_WARNING | GST_MESSAGE_EOS));
+
+            if (message == nullptr)
+            {
+                continue;
+            }
+
+            switch (GST_MESSAGE_TYPE(message))
+            {
+            case GST_MESSAGE_ERROR:
+            {
+                GError *error = nullptr;
+                gchar *debug_info = nullptr;
+                gst_message_parse_error(message, &error, &debug_info);
+                std::cerr << "[CameraStreamBase] Device " << device_id_ << " error: "
+                          << (error != nullptr ? error->message : "unknown") << std::endl;
+                if (error != nullptr)
+                {
+                    g_error_free(error);
+                }
+                if (debug_info != nullptr)
+                {
+                    g_free(debug_info);
+                }
+                running_.store(false);
+                break;
+            }
+            case GST_MESSAGE_WARNING:
+            {
+                GError *warning = nullptr;
+                gchar *debug_info = nullptr;
+                gst_message_parse_warning(message, &warning, &debug_info);
+                std::cerr << "[CameraStreamBase] Device " << device_id_ << " warning: "
+                          << (warning != nullptr ? warning->message : "unknown") << std::endl;
+                if (warning != nullptr)
+                {
+                    g_error_free(warning);
+                }
+                if (debug_info != nullptr)
+                {
+                    g_free(debug_info);
+                }
+                break;
+            }
+            case GST_MESSAGE_EOS:
+                std::cerr << "[CameraStreamBase] Device " << device_id_ << " received EOS." << std::endl;
+                running_.store(false);
+                break;
+            default:
+                break;
+            }
+
+            gst_message_unref(message);
+        }
+
+        gst_object_unref(bus);
+    }
+
+} // namespace arm_camera_package

@@ -1,0 +1,16 @@
+devices:
+  - device_id: "cam_01"
+    alias: "front_gate"
+    stream_uri: "rtsp://admin:123456@192.168.1.64:554/Streaming/Channels/101"
+    http_base_url: "http://192.168.1.64"
+    username: "admin"
+    password: "123456"
+    stream_protocol: "rtsp"
+
+  - device_id: "cam_02"
+    alias: "rear_gate"
+    stream_uri: "rtsp://admin:123456@192.168.1.65:554/Streaming/Channels/101"
+    http_base_url: "http://192.168.1.65"
+    username: "admin"
+    password: "123456"
+    stream_protocol: "rtsp"
