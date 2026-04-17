@@ -22,7 +22,8 @@ namespace arm_camera_package
             std::string device_id,
             std::string stream_uri,
             StreamFrameCallback callback,
-            bool prefer_deepstream_decoder = true);
+            bool prefer_deepstream_decoder = true,
+            int connection_timeout_ms = 8000);
         ~CameraStreamBase();
 
         CameraStreamBase(const CameraStreamBase &) = delete;
@@ -44,6 +45,7 @@ namespace arm_camera_package
         std::string stream_uri_;
         StreamFrameCallback callback_;
         bool prefer_deepstream_decoder_{true};
+        int connection_timeout_ms_{8000};
 
         std::atomic<bool> running_{false};
         std::atomic<bool> stop_bus_{false};

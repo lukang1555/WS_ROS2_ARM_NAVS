@@ -33,18 +33,6 @@ namespace arm_camera_package
             aliases.erase(std::unique(aliases.begin(), aliases.end()), aliases.end());
         }
 
-        std::string at_or_default(
-            const std::vector<std::string> &values,
-            size_t index,
-            const std::string &fallback)
-        {
-            if (index < values.size())
-            {
-                return values[index];
-            }
-            return fallback;
-        }
-
         std::string alias_for_display(const CameraConfig &config)
         {
             if (config.aliases.empty())
@@ -81,7 +69,7 @@ namespace arm_camera_package
                 "camera_http_control", rclcpp::QoS(10),
                 std::bind(&ArmCameraNode::on_http_control, this, std::placeholders::_1));
 
-            const auto devices = read_devices_from_params("camera.config");
+            const auto devices = load_devices_from_yaml();
             for (const auto &config : devices)
             {
                 if (!add_device(config))
@@ -128,89 +116,44 @@ namespace arm_camera_package
         }
 
     private:
-        std::vector<CameraConfig> read_devices_from_params(const std::string &prefix)
+        std::vector<CameraConfig> load_devices_from_yaml() const
         {
-            std::vector<std::string> device_ids;
-            std::vector<std::string> aliases;
-            std::vector<std::string> stream_uris;
-            std::vector<std::string> rtsp_urls;
-            std::vector<std::string> http_base_urls;
-            std::vector<std::string> usernames;
-            std::vector<std::string> passwords;
-            std::vector<std::string> stream_protocols;
-
-            this->get_parameter_or(prefix + ".device_id", device_ids, std::vector<std::string>{});
-            this->get_parameter_or(prefix + ".id", device_ids, device_ids);
-            this->get_parameter_or(prefix + ".alias", aliases, std::vector<std::string>{});
-            this->get_parameter_or(prefix + ".stream_uri", stream_uris, std::vector<std::string>{});
-            this->get_parameter_or(prefix + ".rtsp_url", rtsp_urls, std::vector<std::string>{});
-            this->get_parameter_or(prefix + ".http_base_url", http_base_urls, std::vector<std::string>{});
-            this->get_parameter_or(prefix + ".username", usernames, std::vector<std::string>{});
-            this->get_parameter_or(prefix + ".password", passwords, std::vector<std::string>{});
-            this->get_parameter_or(prefix + ".stream_protocol", stream_protocols, std::vector<std::string>{});
-
-            const size_t config_count = std::max(
-                {
-                    device_ids.size(),
-                    aliases.size(),
-                    stream_uris.size(),
-                    rtsp_urls.size(),
-                    http_base_urls.size(),
-                    usernames.size(),
-                    passwords.size(),
-                    stream_protocols.size(),
-                });
-
-            std::vector<CameraConfig> devices;
-            devices.reserve(config_count);
-
-            for (size_t index = 0; index < config_count; ++index)
+            const std::string config_path = default_config_path();
+            config parsed;
+            std::string error;
+            if (!load_config_from_file(config_path, &parsed, &error))
             {
-                CameraConfig config;
-                config.device_id = at_or_default(device_ids, index, "camera_" + std::to_string(index));
+                throw std::runtime_error("failed to load camera config: " + config_path + ", error=" + error);
+            }
 
-                const auto alias = at_or_default(aliases, index, std::string{});
-                if (!alias.empty())
+            std::vector<CameraConfig> devices = parsed.devices;
+            for (size_t index = 0; index < devices.size(); ++index)
+            {
+                auto &device = devices[index];
+                if (device.device_id.empty())
                 {
-                    config.aliases.push_back(alias);
+                    device.device_id = "camera_" + std::to_string(index);
+                }
+                if (device.stream_protocol.empty())
+                {
+                    device.stream_protocol = "rtsp";
                 }
 
-                config.stream_uri = at_or_default(stream_uris, index, std::string{});
-                if (config.stream_uri.empty())
-                {
-                    config.stream_uri = at_or_default(rtsp_urls, index, std::string{});
-                }
+                normalize_aliases(device.aliases);
 
-                config.http_base_url = at_or_default(http_base_urls, index, std::string{});
-                config.username = at_or_default(usernames, index, std::string{});
-                config.password = at_or_default(passwords, index, std::string{});
-                config.stream_protocol = at_or_default(stream_protocols, index, std::string{"rtsp"});
-
-                if (config.device_id.empty())
+                if (device.stream_uri.empty())
                 {
-                    config.device_id = "camera_" + std::to_string(index);
-                }
-                if (config.stream_protocol.empty())
-                {
-                    config.stream_protocol = "rtsp";
-                }
-
-                normalize_aliases(config.aliases);
-
-                if (config.stream_uri.empty())
-                {
-                    const std::string alias_text = config.aliases.empty() ? "" : config.aliases.front();
+                    const std::string alias_text = device.aliases.empty() ? "" : device.aliases.front();
                     RCLCPP_WARN(
                         this->get_logger(),
                         "Camera[%zu] id='%s' alias='%s' has empty stream_uri/rtsp_url; stream startup may fail.",
                         index,
-                        config.device_id.c_str(),
+                        device.device_id.c_str(),
                         alias_text.c_str());
                 }
-
-                devices.push_back(config);
             }
 
+            RCLCPP_INFO(this->get_logger(), "Loaded camera config from: %s", config_path.c_str());
             return devices;
         }
 
@@ -269,7 +212,9 @@ namespace arm_camera_package
                 [this](const FrameMeta &frame)
                 {
                     this->emit_frame(frame);
-                });
+                },
+                config.prefer_deepstream_decoder,
+                config.connection_timeout_ms);
 
             std::string error;
             if (!stream->start(&error))
@@ -362,11 +307,7 @@ int main(int argc, char **argv)
 {
     rclcpp::init(argc, argv);
 
-    rclcpp::NodeOptions options;
-    options.allow_undeclared_parameters(true);
-    options.automatically_declare_parameters_from_overrides(true);
-
-    auto node = std::make_shared<arm_camera_package::ArmCameraNode>(options);
+    auto node = std::make_shared<arm_camera_package::ArmCameraNode>(rclcpp::NodeOptions{});
     rclcpp::spin(node);
 
     rclcpp::shutdown();

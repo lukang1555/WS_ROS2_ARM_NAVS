@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <yaml-cpp/yaml.h>
 
 namespace arm_camera_package
@@ -17,12 +18,49 @@ namespace arm_camera_package
         std::string username;
         std::string password;
         std::string stream_protocol{"rtsp"};
+        bool prefer_deepstream_decoder{true};
+        int connection_timeout_ms{8000};
     };
 
     struct config
     {
         std::vector<CameraConfig> devices;
     };
+
+    inline std::string default_config_path()
+    {
+        return ament_index_cpp::get_package_share_directory("arm_camera_package") + "/config/config.yaml";
+    }
+
+    inline bool load_config_from_file(
+        const std::string &file_path,
+        config *cfg,
+        std::string *error)
+    {
+        if (cfg == nullptr)
+        {
+            if (error != nullptr)
+            {
+                *error = "camera config output is null";
+            }
+            return false;
+        }
+
+        try
+        {
+            const YAML::Node root = YAML::LoadFile(file_path);
+            *cfg = root.as<config>();
+            return true;
+        }
+        catch (const std::exception &ex)
+        {
+            if (error != nullptr)
+            {
+                *error = ex.what();
+            }
+            return false;
+        }
+    }
 }
 
 namespace YAML
@@ -47,6 +85,8 @@ namespace YAML
             node["username"] = cfg.username;
             node["password"] = cfg.password;
             node["stream_protocol"] = cfg.stream_protocol;
+            node["prefer_deepstream_decoder"] = cfg.prefer_deepstream_decoder;
+            node["connection_timeout_ms"] = cfg.connection_timeout_ms;
             return node;
         }
 
@@ -70,6 +110,14 @@ namespace YAML
             if (cfg.stream_protocol.empty())
             {
                 cfg.stream_protocol = "rtsp";
+            }
+            cfg.prefer_deepstream_decoder =
+                node["prefer_deepstream_decoder"] ? node["prefer_deepstream_decoder"].as<bool>() : true;
+            cfg.connection_timeout_ms =
+                node["connection_timeout_ms"] ? node["connection_timeout_ms"].as<int>() : 8000;
+            if (cfg.connection_timeout_ms < 1000)
+            {
+                cfg.connection_timeout_ms = 1000;
             }
 
             cfg.aliases.clear();

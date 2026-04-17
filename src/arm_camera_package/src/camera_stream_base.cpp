@@ -31,11 +31,13 @@ namespace arm_camera_package
         std::string device_id,
         std::string stream_uri,
         StreamFrameCallback callback,
-        bool prefer_deepstream_decoder)
+        bool prefer_deepstream_decoder,
+        int connection_timeout_ms)
         : device_id_(std::move(device_id)),
           stream_uri_(std::move(stream_uri)),
           callback_(std::move(callback)),
-          prefer_deepstream_decoder_(prefer_deepstream_decoder)
+          prefer_deepstream_decoder_(prefer_deepstream_decoder),
+          connection_timeout_ms_(std::max(1000, connection_timeout_ms))
     {
     }
 
@@ -153,7 +155,22 @@ namespace arm_camera_package
 
         if (callback_)
         {
-            callback_(frame);
+            try
+            {
+                callback_(frame);
+            }
+            catch (const std::exception &ex)
+            {
+                std::cerr << "[CameraStreamBase] Device " << device_id_ << " callback exception: "
+                          << ex.what() << std::endl;
+                return GST_FLOW_ERROR;
+            }
+            catch (...)
+            {
+                std::cerr << "[CameraStreamBase] Device " << device_id_ << " callback unknown exception"
+                          << std::endl;
+                return GST_FLOW_ERROR;
+            }
         }
 
         return GST_FLOW_OK;
@@ -208,6 +225,41 @@ namespace arm_camera_package
             return false;
         }
 
+        if (state_ret == GST_STATE_CHANGE_ASYNC)
+        {
+            GstState current_state = GST_STATE_NULL;
+            GstState pending_state = GST_STATE_NULL;
+            const auto wait_ret = gst_element_get_state(
+                candidate_pipeline,
+                &current_state,
+                &pending_state,
+                static_cast<GstClockTime>(connection_timeout_ms_) * GST_MSECOND);
+
+            if (wait_ret == GST_STATE_CHANGE_FAILURE)
+            {
+                if (error_msg != nullptr)
+                {
+                    *error_msg = "pipeline failed while waiting for PLAYING state";
+                }
+                gst_element_set_state(candidate_pipeline, GST_STATE_NULL);
+                gst_object_unref(candidate_sink);
+                gst_object_unref(candidate_pipeline);
+                return false;
+            }
+
+            if (wait_ret == GST_STATE_CHANGE_ASYNC)
+            {
+                if (error_msg != nullptr)
+                {
+                    *error_msg = "pipeline startup timeout after " + std::to_string(connection_timeout_ms_) + " ms";
+                }
+                gst_element_set_state(candidate_pipeline, GST_STATE_NULL);
+                gst_object_unref(candidate_sink);
+                gst_object_unref(candidate_pipeline);
+                return false;
+            }
+        }
+
         pipeline_ = candidate_pipeline;
         app_sink_ = candidate_sink;
         frame_index_ = 0;
@@ -221,14 +273,17 @@ namespace arm_camera_package
         std::ostringstream ss;
         if (prefer_deepstream_decoder_)
         {
-            ss << "rtspsrc location=" << uri << " protocols=tcp latency=100 ! "
-               << "rtph264depay ! h264parse ! nvv4l2decoder ! nvvideoconvert ! "
-               << "video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR ! "
-               << "appsink name=camera_sink sync=false emit-signals=true max-buffers=1 drop=true";
+            ss << "rtspsrc location=" << uri << " protocols=tcp latency=0 ! "
+               << "do-rtsp-keep-alive=true do-rtcp=true retry=10000 ! "
+               << "rtph265depay ! h265parse ! nvh265dec ! "
+               << "queue max-size-buffers=1 leaky=downstream ! "
+               << "cudaconvert ! video/x-raw(memory:CUDAMemory),format=BGR ! cudadownload ! "
+                    << "appsink name=camera_sink emit-signals=true sync=false max-buffers=1 drop=true";
         }
         else
         {
-            ss << "rtspsrc location=" << uri << " protocols=tcp latency=100 ! "
+            //  软解码通道
+            ss << "rtspsrc location=" << uri << " protocols=tcp latency=0 ! "
                << "rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR ! "
                << "appsink name=camera_sink sync=false emit-signals=true max-buffers=1 drop=true";
         }

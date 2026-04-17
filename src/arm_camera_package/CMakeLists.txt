@@ -11,6 +11,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(CURL REQUIRED)
 find_package(PkgConfig REQUIRED)
@@ -41,6 +42,7 @@ target_link_libraries(arm_camera_core
 )
 
 ament_target_dependencies(arm_camera_core
+  ament_index_cpp
   rclcpp
   std_msgs
 )
@@ -54,6 +56,7 @@ target_link_libraries(arm_camera_node
 )
 
 ament_target_dependencies(arm_camera_node
+  ament_index_cpp
   rclcpp
   std_msgs
 )
@@ -75,7 +78,7 @@ install(DIRECTORY config
 )
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(rclcpp std_msgs)
+ament_export_dependencies(ament_index_cpp rclcpp std_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

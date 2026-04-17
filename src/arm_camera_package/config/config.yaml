@@ -6,6 +6,8 @@ devices:
     username: "admin"
     password: "123456"
     stream_protocol: "rtsp"
+    prefer_deepstream_decoder: true
+    connection_timeout_ms: 8000
 
   - device_id: "cam_02"
     alias: "rear_gate"
@@ -14,3 +16,5 @@ devices:
     username: "admin"
     password: "123456"
     stream_protocol: "rtsp"
+    prefer_deepstream_decoder: true
+    connection_timeout_ms: 8000
