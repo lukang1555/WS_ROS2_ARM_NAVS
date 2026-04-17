@@ -3,6 +3,9 @@
 #include <string>
 #include <sstream>
 #include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -50,6 +53,88 @@ namespace arm_camera_package
                 ss << config.aliases[i];
             }
             return ss.str();
+        }
+
+        bool write_bmp_overwrite(
+            const std::filesystem::path &output_path,
+            const std::vector<uint8_t> &bgr_data,
+            int width,
+            int height)
+        {
+            if (width <= 0 || height <= 0)
+            {
+                return false;
+            }
+
+            const size_t expected_size = static_cast<size_t>(width) * static_cast<size_t>(height) * 3;
+            if (bgr_data.size() < expected_size)
+            {
+                return false;
+            }
+
+            std::ofstream out(output_path, std::ios::binary | std::ios::trunc);
+            if (!out.is_open())
+            {
+                return false;
+            }
+
+            const uint32_t row_stride = static_cast<uint32_t>(width) * 3U;
+            const uint32_t row_padding = (4U - (row_stride % 4U)) % 4U;
+            const uint32_t pixel_data_size = static_cast<uint32_t>(height) * (row_stride + row_padding);
+            const uint32_t file_size = 54U + pixel_data_size;
+
+            auto write_u16 = [&out](uint16_t value)
+            {
+                const char bytes[2] = {
+                    static_cast<char>(value & 0xFF),
+                    static_cast<char>((value >> 8) & 0xFF)};
+                out.write(bytes, 2);
+            };
+            auto write_u32 = [&out](uint32_t value)
+            {
+                const char bytes[4] = {
+                    static_cast<char>(value & 0xFF),
+                    static_cast<char>((value >> 8) & 0xFF),
+                    static_cast<char>((value >> 16) & 0xFF),
+                    static_cast<char>((value >> 24) & 0xFF)};
+                out.write(bytes, 4);
+            };
+
+            // BITMAPFILEHEADER
+            out.put('B');
+            out.put('M');
+            write_u32(file_size);
+            write_u16(0);
+            write_u16(0);
+            write_u32(54);
+
+            // BITMAPINFOHEADER
+            write_u32(40);
+            write_u32(static_cast<uint32_t>(width));
+            write_u32(static_cast<uint32_t>(height));
+            write_u16(1);
+            write_u16(24);
+            write_u32(0);
+            write_u32(pixel_data_size);
+            write_u32(0);
+            write_u32(0);
+            write_u32(0);
+            write_u32(0);
+
+            const std::vector<char> padding(row_padding, 0);
+            for (int y = height - 1; y >= 0; --y)
+            {
+                const size_t row_offset = static_cast<size_t>(y) * static_cast<size_t>(width) * 3;
+                out.write(
+                    reinterpret_cast<const char *>(bgr_data.data() + row_offset),
+                    static_cast<std::streamsize>(row_stride));
+                if (row_padding > 0)
+                {
+                    out.write(padding.data(), static_cast<std::streamsize>(padding.size()));
+                }
+            }
+            out.close();
+            return out.good();
         }
     } // namespace
 
@@ -113,6 +198,22 @@ namespace arm_camera_package
             std_msgs::msg::String msg;
             msg.data = payload.dump();
             stream_event_pub_->publish(msg);
+
+            if (!frame.bgr_data.empty() && frame.width > 0 && frame.height > 0)
+            {
+                const std::filesystem::path output_path =
+                    std::filesystem::path("/home/ws_ros2_arm_navs/debug") / ("latest_" + frame.device_id + ".bmp");
+                std::lock_guard<std::mutex> debug_lock(debug_write_mutex_);
+                if (!write_bmp_overwrite(output_path, frame.bgr_data, frame.width, frame.height))
+                {
+                    RCLCPP_WARN_THROTTLE(
+                        this->get_logger(),
+                        *this->get_clock(),
+                        5000,
+                        "Failed to write debug frame to '%s'.",
+                        output_path.c_str());
+                }
+            }
         }
 
     private:
@@ -294,6 +395,7 @@ namespace arm_camera_package
 
         std::mutex stream_mutex_;
         std::unordered_map<std::string, std::unique_ptr<CameraStreamBase>> streams_;
+        std::mutex debug_write_mutex_;
         HttpCameraController http_controller_;
 
         rclcpp::Publisher<std_msgs::msg::String>::SharedPtr stream_event_pub_;

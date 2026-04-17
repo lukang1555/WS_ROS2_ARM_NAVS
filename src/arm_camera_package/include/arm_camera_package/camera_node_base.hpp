@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include <rclcpp/rclcpp.hpp>
 
@@ -17,6 +18,7 @@ namespace arm_camera_package
         int height{0};
         int64_t pts_ns{0};
         rclcpp::Time received_stamp{0, 0, RCL_SYSTEM_TIME};
+        std::vector<uint8_t> bgr_data;
     };
 
     class CameraNodeBase : public rclcpp::Node

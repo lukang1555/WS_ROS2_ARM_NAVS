@@ -1,6 +1,7 @@
 #include "arm_camera_package/camera_stream_base.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <mutex>
 #include <sstream>
@@ -24,6 +25,64 @@ namespace arm_camera_package
                 escaped.push_back(ch);
             }
             return escaped;
+        }
+
+        uint8_t clamp_to_u8(int value)
+        {
+            if (value < 0)
+            {
+                return 0;
+            }
+            if (value > 255)
+            {
+                return 255;
+            }
+            return static_cast<uint8_t>(value);
+        }
+
+        void nv12_to_bgr(
+            const uint8_t *nv12_data,
+            int width,
+            int height,
+            std::vector<uint8_t> *out_bgr)
+        {
+            if (nv12_data == nullptr || out_bgr == nullptr || width <= 0 || height <= 0)
+            {
+                return;
+            }
+
+            const size_t y_plane_size = static_cast<size_t>(width) * static_cast<size_t>(height);
+            const uint8_t *y_plane = nv12_data;
+            const uint8_t *uv_plane = nv12_data + y_plane_size;
+
+            out_bgr->assign(y_plane_size * 3, 0);
+            auto &bgr = *out_bgr;
+
+            for (int y = 0; y < height; ++y)
+            {
+                for (int x = 0; x < width; ++x)
+                {
+                    const int y_index = y * width + x;
+                    const int uv_index = (y / 2) * width + (x / 2) * 2;
+
+                    const int y_val = static_cast<int>(y_plane[y_index]);
+                    const int u_val = static_cast<int>(uv_plane[uv_index]) - 128;
+                    const int v_val = static_cast<int>(uv_plane[uv_index + 1]) - 128;
+
+                    const int c = y_val - 16;
+                    const int d = u_val;
+                    const int e = v_val;
+
+                    const int r = (298 * c + 409 * e + 128) >> 8;
+                    const int g = (298 * c - 100 * d - 208 * e + 128) >> 8;
+                    const int b = (298 * c + 516 * d + 128) >> 8;
+
+                    const size_t out_idx = static_cast<size_t>(y_index) * 3;
+                    bgr[out_idx + 0] = clamp_to_u8(b);
+                    bgr[out_idx + 1] = clamp_to_u8(g);
+                    bgr[out_idx + 2] = clamp_to_u8(r);
+                }
+            }
         }
     } // namespace
 
@@ -152,6 +211,48 @@ namespace arm_camera_package
             (buffer != nullptr && GST_BUFFER_PTS_IS_VALID(buffer)) ? static_cast<int64_t>(GST_BUFFER_PTS(buffer))
                                                                    : 0;
         frame.received_stamp = rclcpp::Clock(RCL_SYSTEM_TIME).now();
+        if (buffer != nullptr && width > 0 && height > 0)
+        {
+            const size_t expected_bgr_size = static_cast<size_t>(width) * static_cast<size_t>(height) * 3;
+            const size_t expected_nv12_size =
+                static_cast<size_t>(width) * static_cast<size_t>(height) * 3 / 2;
+
+            guint8 *dup_data = nullptr;
+            gsize dup_size = 0;
+            // 优先尝试让 GStreamer 拷贝出一段可直接读取的缓冲，兼容某些非CPU可映射内存。
+            gst_buffer_extract_dup(
+                buffer,
+                0,
+                static_cast<gsize>(expected_bgr_size),
+                reinterpret_cast<void **>(&dup_data),
+                &dup_size);
+            if (dup_data != nullptr && dup_size >= expected_bgr_size)
+            {
+                frame.bgr_data.assign(dup_data, dup_data + expected_bgr_size);
+                g_free(dup_data);
+            }
+            else
+            {
+                if (dup_data != nullptr)
+                {
+                    g_free(dup_data);
+                }
+
+                GstMapInfo map_info;
+                if (gst_buffer_map(buffer, &map_info, GST_MAP_READ))
+                {
+                    if (map_info.size >= expected_bgr_size)
+                    {
+                        frame.bgr_data.assign(map_info.data, map_info.data + expected_bgr_size);
+                    }
+                    else if (map_info.size >= expected_nv12_size)
+                    {
+                        nv12_to_bgr(map_info.data, width, height, &frame.bgr_data);
+                    }
+                    gst_buffer_unmap(buffer, &map_info);
+                }
+            }
+        }
 
         if (callback_)
         {
@@ -273,11 +374,13 @@ namespace arm_camera_package
         std::ostringstream ss;
         if (prefer_deepstream_decoder_)
         {
-            ss << "rtspsrc location=" << uri << " protocols=tcp latency=0 ! "
-               << "do-rtsp-keep-alive=true do-rtcp=true retry=10000 ! "
-               << "rtph265depay ! h265parse ! nvh265dec ! "
+            ss << "rtspsrc location=" << uri
+               << " protocols=tcp latency=0 do-rtsp-keep-alive=true do-rtcp=true retry=10000 name=src "
+               << "src. ! application/x-rtp,media=video,encoding-name=H265 ! "
+               << "rtph265depay ! h265parse ! nvv4l2decoder ! "
                << "queue max-size-buffers=1 leaky=downstream ! "
-               << "cudaconvert ! video/x-raw(memory:CUDAMemory),format=BGR ! cudadownload ! "
+               << "nvvideoconvert ! video/x-raw,format=BGRx ! "
+               << "videoconvert ! video/x-raw,format=BGR ! "
                     << "appsink name=camera_sink emit-signals=true sync=false max-buffers=1 drop=true";
         }
         else
