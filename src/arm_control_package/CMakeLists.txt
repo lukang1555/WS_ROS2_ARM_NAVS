@@ -7,9 +7,51 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+
+add_library(arm_control_core
+  src/services/camera_service.cpp
+)
+
+target_include_directories(arm_control_core
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+)
+
+ament_target_dependencies(arm_control_core
+  rclcpp
+  std_msgs
+)
+
+add_executable(arm_control_node
+  src/arm_control_node.cpp
+)
+
+target_link_libraries(arm_control_node
+  arm_control_core
+)
+
+ament_target_dependencies(arm_control_node
+  rclcpp
+  std_msgs
+)
+
+install(
+  TARGETS arm_control_core arm_control_node
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION lib/${PROJECT_NAME}
+)
+
+install(
+  DIRECTORY include/
+  DESTINATION include
+)
+
+ament_export_include_directories(include)
+ament_export_dependencies(rclcpp std_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

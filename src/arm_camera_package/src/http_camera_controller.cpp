@@ -52,7 +52,7 @@ namespace arm_camera_package
         if (!config.username.empty())
         {
             const std::string userpwd = config.username + ":" + config.password;
-            curl_easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
+            curl_easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_ANY);
             curl_easy_setopt(curl, CURLOPT_USERPWD, userpwd.c_str());
         }
 
