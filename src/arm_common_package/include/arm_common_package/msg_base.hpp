@@ -13,24 +13,24 @@ namespace arm_common_package
 
     enum class MessageType
     {
-        kPayload,
-        kAck,
-        kPing,
-        kPong,
-        kUnknown,
+        Payload,
+        Ack,
+        Ping,
+        Pong,
+        Unknown,
     };
 
     namespace comm_code
     {
-        constexpr int kOk = 0;
-        constexpr int kBadFormat = 1001;
-        constexpr int kBadType = 1002;
-        constexpr int kBadApi = 1003;
-        constexpr int kUnauthorized = 1004;
-        constexpr int kTooLarge = 1005;
-        constexpr int kRateLimit = 1006;
-        constexpr int kDuplicateMsg = 1007;
-        constexpr int kInternalError = 1010;
+        constexpr int Ok = 0;
+        constexpr int BadFormat = 1001;
+        constexpr int BadType = 1002;
+        constexpr int BadApi = 1003;
+        constexpr int Unauthorized = 1004;
+        constexpr int TooLarge = 1005;
+        constexpr int RateLimit = 1006;
+        constexpr int DuplicateMsg = 1007;
+        constexpr int InternalError = 1010;
     } // namespace comm_code
 
     struct MessageEnvelope
@@ -59,11 +59,11 @@ namespace arm_common_package
         static std::string gen_msg_id()
         {
             static thread_local std::mt19937_64 rng(std::random_device{}());
-            static constexpr char kHex[] = "0123456789abcdef";
+            static constexpr char hex[] = "0123456789abcdef";
 
             auto rand_hex = [&]()
             {
-                return kHex[rng() % 16];
+                return hex[rng() % 16];
             };
 
             std::string out;
@@ -87,26 +87,26 @@ namespace arm_common_package
         {
             if (type == "payload")
             {
-                return MessageType::kPayload;
+                return MessageType::Payload;
             }
             if (type == "ack")
             {
-                return MessageType::kAck;
+                return MessageType::Ack;
             }
             if (type == "ping")
             {
-                return MessageType::kPing;
+                return MessageType::Ping;
             }
             if (type == "pong")
             {
-                return MessageType::kPong;
+                return MessageType::Pong;
             }
-            return MessageType::kUnknown;
+            return MessageType::Unknown;
         }
 
         static bool parse(const std::string &raw, MessageEnvelope &out, int &error_code, std::string &error_text)
         {
-            error_code = comm_code::kOk;
+            error_code = comm_code::Ok;
             error_text.clear();
 
             nlohmann::json parsed;
@@ -116,14 +116,14 @@ namespace arm_common_package
             }
             catch (const std::exception &ex)
             {
-                error_code = comm_code::kBadFormat;
+                error_code = comm_code::BadFormat;
                 error_text = ex.what();
                 return false;
             }
 
             if (!parsed.is_object())
             {
-                error_code = comm_code::kBadFormat;
+                error_code = comm_code::BadFormat;
                 error_text = "envelope must be a JSON object";
                 return false;
             }
@@ -132,7 +132,7 @@ namespace arm_common_package
             {
                 if (!parsed.contains(key) || !parsed[key].is_string())
                 {
-                    error_code = comm_code::kBadFormat;
+                    error_code = comm_code::BadFormat;
                     error_text = std::string("missing or invalid field: ") + key;
                     return false;
                 }
@@ -149,7 +149,7 @@ namespace arm_common_package
 
             if (!parsed.contains("code") || !parsed["code"].is_number_integer())
             {
-                error_code = comm_code::kBadFormat;
+                error_code = comm_code::BadFormat;
                 error_text = "missing or invalid field: code";
                 return false;
             }
@@ -157,7 +157,7 @@ namespace arm_common_package
 
             if (!parsed.contains("body") || !parsed["body"].is_object())
             {
-                error_code = comm_code::kBadFormat;
+                error_code = comm_code::BadFormat;
                 error_text = "missing or invalid field: body";
                 return false;
             }
@@ -167,7 +167,7 @@ namespace arm_common_package
             {
                 if (!parsed["ext"].is_object())
                 {
-                    error_code = comm_code::kBadFormat;
+                    error_code = comm_code::BadFormat;
                     error_text = "invalid field: ext";
                     return false;
                 }
@@ -180,15 +180,15 @@ namespace arm_common_package
 
             if (!parsed.contains("ts") || !parsed["ts"].is_number_integer())
             {
-                error_code = comm_code::kBadFormat;
+                error_code = comm_code::BadFormat;
                 error_text = "missing or invalid field: ts";
                 return false;
             }
             out.ts = parsed["ts"].get<int64_t>();
 
-            if (parse_type(out.type) == MessageType::kUnknown)
+            if (parse_type(out.type) == MessageType::Unknown)
             {
-                error_code = comm_code::kBadType;
+                error_code = comm_code::BadType;
                 error_text = "unsupported message type";
                 return false;
             }
@@ -237,7 +237,7 @@ namespace arm_common_package
             pong.api = "SYS_HEARTBEAT";
             pong.msg_id = gen_msg_id();
             pong.identity = identity;
-            pong.code = comm_code::kOk;
+            pong.code = comm_code::Ok;
             pong.body = nlohmann::json::object();
             pong.ext = nlohmann::json::object({{"echo_msg_id", ping.msg_id}});
             pong.ts = now_ms();

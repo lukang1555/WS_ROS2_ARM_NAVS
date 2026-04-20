@@ -5,43 +5,42 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# find dependencies
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
-find_package(std_msgs REQUIRED)
+find_package(ament_index_cpp REQUIRED)
+find_package(can_msgs REQUIRED)
+find_package(arm_common_package REQUIRED)
+find_package(Boost REQUIRED COMPONENTS system)
+find_package(yaml-cpp REQUIRED)
 
-add_library(arm_control_core
-  src/services/camera_service.cpp
+add_executable(arm_control_node
+  src/services/can_protocol_service.cpp
+  src/arm_control_node.cpp
 )
 
-target_include_directories(arm_control_core
+target_include_directories(arm_control_node
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
 )
 
-ament_target_dependencies(arm_control_core
-  rclcpp
-  std_msgs
-)
-
-add_executable(arm_control_node
-  src/arm_control_node.cpp
-)
-
 target_link_libraries(arm_control_node
-  arm_control_core
+  Boost::system
+  yaml-cpp
 )
 
 ament_target_dependencies(arm_control_node
   rclcpp
-  std_msgs
+  ament_index_cpp
+  can_msgs
+  arm_common_package
 )
 
 install(
-  TARGETS arm_control_core arm_control_node
-  ARCHIVE DESTINATION lib
-  LIBRARY DESTINATION lib
+  TARGETS arm_control_node
   RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -50,8 +49,13 @@ install(
   DESTINATION include
 )
 
+install(
+  DIRECTORY config
+  DESTINATION share/${PROJECT_NAME}
+)
+
+ament_export_dependencies(rclcpp ament_index_cpp can_msgs arm_common_package)
 ament_export_include_directories(include)
-ament_export_dependencies(rclcpp std_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

@@ -162,7 +162,6 @@ namespace arm_camera_package
                     continue;
                 }
                 start_stream_for_device(config);
-                、
             }
 
             RCLCPP_INFO(
