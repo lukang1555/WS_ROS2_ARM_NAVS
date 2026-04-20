@@ -1,6 +1,7 @@
 #include "arm_control_package/services/can_protocol_service.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace arm_control_package
 {
@@ -16,11 +17,11 @@ namespace arm_control_package
           options_(std::move(options))
     {
         const auto qos = rclcpp::QoS(static_cast<size_t>(std::max(1, options_.qos_depth)));
-        transmit_pub_ = node_.create_publisher<CanRosMsg>(options_.can_transmit_topic, qos);
-        receive_sub_ = node_.create_subscription<CanRosMsg>(
+        tx_pub_ = node_.create_publisher<CanRosMsg>(options_.can_transmit_topic, qos);
+        rx_sub_ = node_.create_subscription<CanRosMsg>(
             options_.can_receive_topic,
             qos,
-            std::bind(&CanProtocolService::on_can_receive, this, std::placeholders::_1));
+            std::bind(&CanProtocolService::on_can_rx, this, std::placeholders::_1));
     }
 
     ArmMsg CanProtocolService::get_status_snapshot() const
@@ -74,7 +75,7 @@ namespace arm_control_package
         return kBackendCanMsgs;
     }
 
-    void CanProtocolService::on_can_receive(const typename CanRosMsg::SharedPtr msg)
+    void CanProtocolService::on_can_rx(const typename CanRosMsg::SharedPtr msg)
     {
         RosCanFrame frame;
         frame.id = msg->id;
@@ -104,7 +105,7 @@ namespace arm_control_package
             msg.data[i] = frame.data[i];
         }
 
-        transmit_pub_->publish(msg);
+        tx_pub_->publish(msg);
     }
 
     bool CanProtocolService::decode_cmd_payload(

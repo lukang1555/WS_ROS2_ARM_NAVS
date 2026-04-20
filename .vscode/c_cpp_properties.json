@@ -19,7 +19,11 @@
                 "/opt/ros/humble/include/**",
                 "/opt/ros/humble/include/can_msgs/**",
                 "/usr/local/include/**",
-                "/usr/include/**"
+                "/usr/include/**",
+                "/usr/include/gstreamer-1.0",
+                "/usr/include/glib-2.0",
+                "/usr/lib/x86_64-linux-gnu/glib-2.0/include",
+                "/usr/include/opencv4"
             ],
             "browse": {
                 "path": [
@@ -31,7 +35,10 @@
                     "${workspaceFolder}/install",
                     "/opt/ros/humble/include",
                     "/usr/local/include",
-                    "/usr/include"
+                    "/usr/include",
+                    "/usr/include/gstreamer-1.0",
+                    "/usr/include/glib-2.0",
+                    "/usr/include/opencv4"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },

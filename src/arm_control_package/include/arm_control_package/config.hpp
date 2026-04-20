@@ -8,6 +8,8 @@
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <yaml-cpp/yaml.h>
 
+#include "arm_common_package/config_loader.hpp"
+
 namespace arm_control_package
 {
 

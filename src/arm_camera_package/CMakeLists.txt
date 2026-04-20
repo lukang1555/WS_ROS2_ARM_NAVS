@@ -18,6 +18,7 @@ find_package(PkgConfig REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(arm_common_package REQUIRED)
 find_package(arm_ros_interfaces REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
 
 pkg_check_modules(GSTREAMER REQUIRED gstreamer-1.0 gstreamer-app-1.0)
 
@@ -32,6 +33,7 @@ target_include_directories(arm_camera_core
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
     ${GSTREAMER_INCLUDE_DIRS}
+    ${CURL_INCLUDE_DIRS}
 )
 
 target_compile_options(arm_camera_core PRIVATE ${GSTREAMER_CFLAGS_OTHER})
@@ -41,6 +43,8 @@ target_link_libraries(arm_camera_core
   ${GSTREAMER_LIBRARIES}
   CURL::libcurl
   yaml-cpp
+  opencv_core
+  opencv_imgproc
 )
 
 ament_target_dependencies(arm_camera_core

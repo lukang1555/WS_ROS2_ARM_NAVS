@@ -7,12 +7,14 @@
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <yaml-cpp/yaml.h>
 
+#include "arm_common_package/config_loader.hpp"
+
 namespace arm_camera_package
 {
     struct CameraConfig
     {
         int device_id;
-        std::vector<std::string> aliases;
+        std::string device_name;
         std::string stream_uri;
         std::string http_base_url;
         std::string username;
@@ -57,14 +59,7 @@ namespace YAML
         {
             Node node;
             node["device_id"] = cfg.device_id;
-            if (!cfg.aliases.empty())
-            {
-                if (cfg.aliases.size() == 1)
-                {
-                    node["alias"] = cfg.aliases.front();
-                }
-                node["aliases"] = cfg.aliases;
-            }
+            node["device_name"] = cfg.device_name;
             node["stream_uri"] = cfg.stream_uri;
             node["http_base_url"] = cfg.http_base_url;
             node["username"] = cfg.username;
@@ -85,6 +80,7 @@ namespace YAML
             }
 
             cfg.device_id = node["device_id"] ? node["device_id"].as<int>() : 0;
+            cfg.device_name = node["device_name"] ? node["device_name"].as<std::string>() : std::string{};
             cfg.stream_uri = node["stream_uri"] ? node["stream_uri"].as<std::string>() : std::string{};
             if (cfg.stream_uri.empty() && node["rtsp_url"])
             {
@@ -109,28 +105,6 @@ namespace YAML
 
             cfg.publish_topic = node["publish_topic"] ? node["publish_topic"].as<std::string>() : std::string{};
             cfg.control_topic = node["control_topic"] ? node["control_topic"].as<std::string>() : std::string{};
-
-            cfg.aliases.clear();
-            if (node["alias"])
-            {
-                cfg.aliases.push_back(node["alias"].as<std::string>());
-            }
-            if (node["aliases"] && node["aliases"].IsSequence())
-            {
-                for (const auto &alias_node : node["aliases"])
-                {
-                    cfg.aliases.push_back(alias_node.as<std::string>());
-                }
-            }
-
-            cfg.aliases.erase(
-                std::remove_if(
-                    cfg.aliases.begin(),
-                    cfg.aliases.end(),
-                    [](const std::string &alias)
-                    { return alias.empty(); }),
-                cfg.aliases.end());
-
             return true;
         }
     };

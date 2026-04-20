@@ -1,6 +1,11 @@
 #pragma once
 
-#include <shared_mutex>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 #include <rclcpp/rclcpp.hpp>
 
@@ -25,7 +30,7 @@ namespace arm_control_package
         {
             server_ = std::make_unique<WebSocketServer>(
                 std::move(options),
-                [this](const std::string &level, const std::string &text)
+                [this](const std::string &, const std::string &)
                 {
                     // TODO
                 });
@@ -92,7 +97,10 @@ namespace arm_control_package
             ArmApi::ArmStatusQuery,
             [this](const MessageEnvelope &request)
             {
-                return camera_handle_.handle_arm_status_query(request, can_protocol_service_->get_status_snapshot(), identity_);
+                return camera_handle_.handle_arm_status_query(
+                    request,
+                    can_protocol_service_->get_status_snapshot(),
+                    options_.identity);
             });
 
         register_if_enabled(
@@ -100,7 +108,7 @@ namespace arm_control_package
             ArmApi::ArmLogQuery,
             [this](const MessageEnvelope &request)
             {
-                return camera_handle_.handle_arm_log_query(request, identity_);
+                return camera_handle_.handle_arm_log_query(request, options_.identity);
             });
 
         register_if_enabled(
@@ -108,7 +116,7 @@ namespace arm_control_package
             ArmApi::ArmAutoJobReq,
             [this](const MessageEnvelope &request)
             {
-                return control_handle_.handle_arm_auto_job_req(request, identity_);
+                return control_handle_.handle_arm_auto_job_req(request, options_.identity);
             });
 
         register_if_enabled(
@@ -116,7 +124,7 @@ namespace arm_control_package
             ArmApi::ArmControlCmd,
             [this](const MessageEnvelope &request)
             {
-                return control_handle_.handle_arm_control_cmd(request, identity_, can_protocol_service_);
+                return control_handle_.handle_arm_control_cmd(request, options_.identity, can_protocol_service_);
             },
             WebSocketServer::HandlerOptions{WebSocketServer::ApiPriority::High});
     }

@@ -1,14 +1,9 @@
 #include <memory>
-#include <stdexcept>
-#include <string>
-#include <unordered_set>
 #include <vector>
 
 #include <rclcpp/rclcpp.hpp>
 
-#include "arm_common_package/msg_base.hpp"
 #include "arm_common_package/arm_api.hpp"
-#include "arm_common_package/config_loader.hpp"
 #include "arm_control_package/config.hpp"
 #include "arm_control_package/services/api_service.hpp"
 #include "arm_control_package/services/can_protocol_service.hpp"
@@ -16,63 +11,59 @@
 namespace arm_control_package
 {
 
-    class ArmControlNode : public rclcpp::Node
+class ArmControlNode : public rclcpp::Node
+{
+public:
+    ArmControlNode()
+        : rclcpp::Node("arm_control_node")
     {
-    public:
-        ArmControlNode(): rclcpp::Node("arm_control_node")
-        {
-            const auto arm_config = load_arm_config_from_yaml();
-            auto can_server_options = to_can_server_options(arm_config.can_server);
-            auto api_server_options = to_api_server_options(arm_config.api_server);
-            const auto supported_apis = arm_config.api_server.supported_apis.empty()
-                                           ? arm_common_package::default_supported_api_names()
-                                           : arm_config.api_server.supported_apis;
+        const ArmConfig arm_config = load_arm_config();
+        const auto can_server_options = to_can_server_options(arm_config.can_server);
+        const auto api_server_options = to_api_server_options(arm_config.api_server);
+        const auto supported_apis = arm_config.api_server.supported_apis.empty()
+                                       ? arm_common_package::default_supported_api_names()
+                                       : arm_config.api_server.supported_apis;
 
-            can_protocol_service_ = std::make_shared<CanProtocolService>(*this, can_server_options);  
-            api_service_ = std::make_shared<ApiService>(api_server_options, can_protocol_service_);
+        can_protocol_service_ = std::make_shared<CanProtocolService>(*this, can_server_options);
+        api_service_ = std::make_shared<ApiService>(api_server_options, can_protocol_service_);
+        api_service_->register_handlers(supported_apis);
+    }
 
-            api_service_->register_handlers(supported_apis);
-        }
+    ~ArmControlNode() override = default;
 
-        ~ArmControlNode() override
-        {
-        }
+private:
+    static WebSocketServer::Options to_api_server_options(const ApiServerConfig &config)
+    {
+        WebSocketServer::Options options;
+        options.bind_address = config.bind_address;
+        options.port = config.port;
+        options.identity = config.identity;
+        options.max_message_bytes = config.max_message_bytes;
+        options.duplicate_ttl_ms = config.duplicate_ttl_ms;
+        options.high_priority_worker_threads = config.high_priority_worker_threads;
+        options.normal_priority_worker_threads = config.normal_priority_worker_threads;
+        return options;
+    }
 
-    private:
-        ArmConfig load_arm_config_from_yaml()
-        {
-            arm_common_package::YamlConfigLoader<ArmConfig> loader(default_arm_config_path());
-            return loader.get_config();
-        }
+    static CanProtocolService::Options to_can_server_options(const CanServerConfig &config)
+    {
+        CanProtocolService::Options options;
+        options.can_receive_topic = config.receive_topic;
+        options.can_transmit_topic = config.transmit_topic;
+        options.qos_depth = config.qos_depth;
+        options.default_node_id = config.default_node_id;
+        return options;
+    }
 
-        WebSocketServer::Options to_api_server_options(const ApiServerConfig &config)
-        {
-            WebSocketServer::Options options;
-            options.bind_address = config.bind_address;
-            options.port = config.port;
-            options.identity = config.identity;
-            options.max_message_bytes = config.max_message_bytes;
-            options.duplicate_ttl_ms = config.duplicate_ttl_ms;
-            options.high_priority_worker_threads = config.high_priority_worker_threads;
-            options.normal_priority_worker_threads = config.normal_priority_worker_threads;
-            return options;
-        }
+    std::shared_ptr<CanProtocolService> can_protocol_service_;
+    std::shared_ptr<ApiService> api_service_;
+};
 
-        CanProtocolService::Options to_can_server_options(const CanServerConfig &config) const
-        {
-            CanProtocolService::Options options;
-            options.can_receive_topic = config.receive_topic_name;
-            options.can_transmit_topic = config.transmit_topic_name;
-            options.qos_depth = config.qos_depth;
-            options.default_node_id = config.default_node_id;
-            return options;
-        }
+} // namespace arm_control_package
 
-        std::shared_ptr<CanProtocolService> can_protocol_service_;
-        std::shared_ptr<ApiService> api_service_;
-    receive_topic arm_control_package
-
-int main(int argc, char **artransmit_topicnit(argc, argv);
+int main(int argc, char **argv)
+{
+    rclcpp::init(argc, argv);
     auto node = std::make_shared<arm_control_package::ArmControlNode>();
     rclcpp::spin(node);
     rclcpp::shutdown();

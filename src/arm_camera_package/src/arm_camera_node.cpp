@@ -1,13 +1,12 @@
-#include <memory>
-#include <mutex>
-#include <string>
-#include <sstream>
-#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <sstream>
+#include <string>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -22,86 +21,23 @@ namespace arm_camera_package
 {
     namespace
     {
-        bool write_bmp_overwrite(
-            const std::filesystem::path &output_path,
-            const std::vector<uint8_t> &bgr_data,
-            int width,
-            int height)
+        int parse_device_id(const nlohmann::json &payload)
         {
-            if (width <= 0 || height <= 0)
+            if (!payload.contains("device_id"))
             {
-                return false;
+                throw std::runtime_error("device_id is required");
             }
 
-            const size_t expected_size = static_cast<size_t>(width) * static_cast<size_t>(height) * 3;
-            if (bgr_data.size() < expected_size)
+            const auto &value = payload.at("device_id");
+            if (value.is_number_integer())
             {
-                return false;
+                return value.get<int>();
             }
-
-            std::ofstream out(output_path, std::ios::binary | std::ios::trunc);
-            if (!out.is_open())
+            if (value.is_string())
             {
-                return false;
+                return std::stoi(value.get<std::string>());
             }
-
-            const uint32_t row_stride = static_cast<uint32_t>(width) * 3U;
-            const uint32_t row_padding = (4U - (row_stride % 4U)) % 4U;
-            const uint32_t pixel_data_size = static_cast<uint32_t>(height) * (row_stride + row_padding);
-            const uint32_t file_size = 54U + pixel_data_size;
-
-            auto write_u16 = [&out](uint16_t value)
-            {
-                const char bytes[2] = {
-                    static_cast<char>(value & 0xFF),
-                    static_cast<char>((value >> 8) & 0xFF)};
-                out.write(bytes, 2);
-            };
-            auto write_u32 = [&out](uint32_t value)
-            {
-                const char bytes[4] = {
-                    static_cast<char>(value & 0xFF),
-                    static_cast<char>((value >> 8) & 0xFF),
-                    static_cast<char>((value >> 16) & 0xFF),
-                    static_cast<char>((value >> 24) & 0xFF)};
-                out.write(bytes, 4);
-            };
-
-            // BITMAPFILEHEADER
-            out.put('B');
-            out.put('M');
-            write_u32(file_size);
-            write_u16(0);
-            write_u16(0);
-            write_u32(54);
-
-            // BITMAPINFOHEADER
-            write_u32(40);
-            write_u32(static_cast<uint32_t>(width));
-            write_u32(static_cast<uint32_t>(height));
-            write_u16(1);
-            write_u16(24);
-            write_u32(0);
-            write_u32(pixel_data_size);
-            write_u32(0);
-            write_u32(0);
-            write_u32(0);
-            write_u32(0);
-
-            const std::vector<char> padding(row_padding, 0);
-            for (int y = height - 1; y >= 0; --y)
-            {
-                const size_t row_offset = static_cast<size_t>(y) * static_cast<size_t>(width) * 3;
-                out.write(
-                    reinterpret_cast<const char *>(bgr_data.data() + row_offset),
-                    static_cast<std::streamsize>(row_stride));
-                if (row_padding > 0)
-                {
-                    out.write(padding.data(), static_cast<std::streamsize>(padding.size()));
-                }
-            }
-            out.close();
-            return out.good();
+            throw std::runtime_error("device_id must be an integer or integer string");
         }
     } // namespace
 
@@ -111,58 +47,41 @@ namespace arm_camera_package
         explicit ArmCameraNode(const rclcpp::NodeOptions &options)
             : CameraNodeBase("arm_camera_node", options)
         {
+            for (const auto &cfg : config_.devices)
+            {
+                if (cfg.publish_topic.empty())
+                {
+                    continue;
+                }
+
+                auto device_publisher = this->create_publisher<ImageFrameMsg>(cfg.publish_topic, rclcpp::QoS(10));
+                device_publishers_[cfg.device_id] = std::move(device_publisher);
+            }
+
+            // 字符请求
             control_sub_ = this->create_subscription<std_msgs::msg::String>(
                 "camera_http_control", rclcpp::QoS(10),
-                std::bind(&ArmCameraNode::on_http_control, this, std::placeholders::_1));
-        }
-
-        ~ArmCameraNode() override
-        {
-
-        }
-
-    protected:
-        void on_frame_received(const FrameMeta &frame) override
-        {
-            nlohmann::json payload;
-            payload["event"] = "frame";
-            payload["device_id"] = frame.device_id;
-            try
-            {
-                payload["alias"] = alias_for_display(get_device_config_local(frame.device_id));
-            }
-            catch (const std::exception &)
-            {
-                payload["alias"] = "";
-            }
-            payload["frame_index"] = frame.frame_index;
-            payload["width"] = frame.width;
-            payload["height"] = frame.height;
-            payload["pts_ns"] = frame.pts_ns;
-            payload["stamp_ns"] = frame.received_stamp.nanoseconds();
-
-            std_msgs::msg::String msg;
-            msg.data = payload.dump();
-            stream_event_pub_->publish(msg);
-
-            if (!frame.bgr_data.empty() && frame.width > 0 && frame.height > 0)
-            {
-                const std::filesystem::path output_path =
-                    std::filesystem::path("/home/ws_ros2_arm_navs/debug") / ("latest_" + frame.device_id + ".bmp");
-                std::lock_guard<std::mutex> debug_lock(debug_write_mutex_);
-                if (!write_bmp_overwrite(output_path, frame.bgr_data, frame.width, frame.height))
+                [this](const std_msgs::msg::String::SharedPtr msg)
                 {
-                    RCLCPP_WARN_THROTTLE(
-                        this->get_logger(),
-                        *this->get_clock(),
-                        5000,
-                        "Failed to write debug frame to '%s'.",
-                        output_path.c_str());
+                    this->on_http_control(msg);
+                });
+        }
+
+        ~ArmCameraNode() override = default;
+
+    private:
+        void on_frame_received(const ImageFrameMsg &frame) override
+        {
+            std::lock_guard<std::mutex> lock(publish_mutex_);
+            {
+                auto it = device_publishers_.find(frame.device_id);
+                if (it != device_publishers_.end())
+                {
+                    it->second->publish(frame);
                 }
             }
         }
 
-    private:
         void on_http_control(const std_msgs::msg::String::SharedPtr msg)
         {
             nlohmann::json result;
@@ -170,18 +89,14 @@ namespace arm_camera_package
             try
             {
                 const auto payload = nlohmann::json::parse(msg->data);
-                const std::string device_id = payload.value("device_id", "");
-                if (device_id.empty())
-                {
-                    throw std::runtime_error("device_id is required");
-                }
+                const int device_id = parse_device_id(payload);
 
-                if (!has_device_local(device_id))
+                CameraConfig config;
+                bool has_config = get_device_config(device_id, config);
+                if (!has_config)
                 {
-                    throw std::runtime_error("device_id not registered: " + device_id);
+                    throw std::runtime_error("Device config not found for device_id=" + std::to_string(device_id));
                 }
-
-                const CameraConfig config = get_device_config_local(device_id);
 
                 HttpRequest request;
                 request.method = payload.value("method", "GET");
@@ -206,7 +121,7 @@ namespace arm_camera_package
 
                 result["ok"] = response.ok();
                 result["device_id"] = device_id;
-                result["alias"] = alias_for_display(config);
+                result["device_name"] = config.device_name;
                 result["status_code"] = response.status_code;
                 result["body"] = response.body;
                 result["error"] = response.error;
@@ -220,19 +135,15 @@ namespace arm_camera_package
 
             std_msgs::msg::String out;
             out.data = result.dump();
-            control_result_pub_->publish(out);
+            
+            std::cout << "HTTP control result: " << out.data << std::endl;
         }
 
-        mutable std::mutex device_mutex_;
-        std::unordered_map<std::string, CameraConfig> devices_;
-
-        std::mutex stream_mutex_;
-        std::unordered_map<std::string, std::unique_ptr<CameraStreamBase>> streams_;
-        std::mutex debug_write_mutex_;
         HttpCameraController http_controller_;
 
-        rclcpp::Publisher<std_msgs::msg::String>::SharedPtr stream_event_pub_;
-        rclcpp::Publisher<std_msgs::msg::String>::SharedPtr control_result_pub_;
+        std::mutex publish_mutex_;
+        std::unordered_map<int, rclcpp::Publisher<ImageFrameMsg>::SharedPtr> device_publishers_;
+
         rclcpp::Subscription<std_msgs::msg::String>::SharedPtr control_sub_;
     };
 

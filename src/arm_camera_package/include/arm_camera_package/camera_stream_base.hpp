@@ -1,12 +1,16 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
+
+#include <opencv2/opencv.hpp>
 
 namespace arm_camera_package
 {
@@ -17,7 +21,7 @@ namespace arm_camera_package
         int height{0};
         int64_t pts_ns{0};
         int64_t receive_ns{0};
-        std::vector<uint8_t> bgr_data;
+        std::shared_ptr<cv::Mat> bgr_mat;
     };
 
     class CameraStreamBase
@@ -26,7 +30,7 @@ namespace arm_camera_package
         using StreamFrameCallback = std::function<void(const FrameMeta &)>;
 
         CameraStreamBase(
-            std::string device_id,
+            int device_id,
             std::string stream_uri,
             StreamFrameCallback callback,
             bool prefer_deepstream_decoder = true,

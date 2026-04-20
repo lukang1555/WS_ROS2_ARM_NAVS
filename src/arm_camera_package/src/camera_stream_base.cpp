@@ -206,54 +206,43 @@ namespace arm_camera_package
         frame.device_id = device_id_;
         frame.width = width;
         frame.height = height;
-        frame.pts_ns =
-            (buffer != nullptr && GST_BUFFER_PTS_IS_VALID(buffer)) ? static_cast<int64_t>(GST_BUFFER_PTS(buffer))
-                                                                   : 0;
+        frame.pts_ns = (buffer != nullptr && GST_BUFFER_PTS_IS_VALID(buffer)) ? static_cast<int64_t>(GST_BUFFER_PTS(buffer)) : 0;
         frame.receive_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
                                std::chrono::steady_clock::now().time_since_epoch())
                                .count();
-        if (buffer != nullptr && width > 0 && height > 0)
+
+        struct MappedBuffer
         {
-            const size_t expected_bgr_size = static_cast<size_t>(width) * static_cast<size_t>(height) * 3;
-            const size_t expected_nv12_size =
-                static_cast<size_t>(width) * static_cast<size_t>(height) * 3 / 2;
+            GstBuffer *buf{nullptr};
+            GstMapInfo map{};
+        };
 
-            guint8 *dup_data = nullptr;
-            gsize dup_size = 0;
-            // 优先尝试让 GStreamer 拷贝出一段可直接读取的缓冲，兼容某些非CPU可映射内存。
-            gst_buffer_extract_dup(
-                buffer,
-                0,
-                static_cast<gsize>(expected_bgr_size),
-                reinterpret_cast<void **>(&dup_data),
-                &dup_size);
-            if (dup_data != nullptr && dup_size >= expected_bgr_size)
-            {
-                frame.bgr_data.assign(dup_data, dup_data + expected_bgr_size);
-                g_free(dup_data);
-            }
-            else
-            {
-                if (dup_data != nullptr)
-                {
-                    g_free(dup_data);
-                }
-
-                GstMapInfo map_info;
-                if (gst_buffer_map(buffer, &map_info, GST_MAP_READ))
-                {
-                    if (map_info.size >= expected_bgr_size)
-                    {
-                        frame.bgr_data.assign(map_info.data, map_info.data + expected_bgr_size);
-                    }
-                    else if (map_info.size >= expected_nv12_size)
-                    {
-                        nv12_to_bgr(map_info.data, width, height, &frame.bgr_data);
-                    }
-                    gst_buffer_unmap(buffer, &map_info);
-                }
-            }
+        auto *mapped = new MappedBuffer();
+        mapped->buf = gst_buffer_ref(buffer);
+        if (!gst_buffer_map(mapped->buf, &mapped->map, GST_MAP_READ))
+        {
+            gst_buffer_unref(mapped->buf);
+            delete mapped;
+            return GST_FLOW_ERROR;
         }
+
+        int encoding_ = CV_8UC3;
+        
+        // 固定输出 BGR（3通道紧凑）
+        cv::Mat header(height, width, encoding_, const_cast<guchar *>(mapped->map.data));
+
+        frame.bgr_mat = std::shared_ptr<cv::Mat>(
+            new cv::Mat(header),
+            [mapped](cv::Mat *p)
+            {
+                delete p;
+                if (mapped && mapped->buf)
+                {
+                    gst_buffer_unmap(mapped->buf, &mapped->map);
+                    gst_buffer_unref(mapped->buf);
+                }
+                delete mapped;
+            });
 
         if (callback_)
         {
