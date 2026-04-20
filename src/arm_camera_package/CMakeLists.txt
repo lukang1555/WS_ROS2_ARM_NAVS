@@ -9,6 +9,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Enable debug symbols
+set(CMAKE_BUILD_TYPE Debug)
+
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(ament_index_cpp REQUIRED)
@@ -18,7 +21,7 @@ find_package(PkgConfig REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(arm_common_package REQUIRED)
 find_package(arm_ros_interfaces REQUIRED)
-find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 
 pkg_check_modules(GSTREAMER REQUIRED gstreamer-1.0 gstreamer-app-1.0)
 
@@ -43,8 +46,7 @@ target_link_libraries(arm_camera_core
   ${GSTREAMER_LIBRARIES}
   CURL::libcurl
   yaml-cpp
-  opencv_core
-  opencv_imgproc
+  ${OpenCV_LIBS}
 )
 
 ament_target_dependencies(arm_camera_core

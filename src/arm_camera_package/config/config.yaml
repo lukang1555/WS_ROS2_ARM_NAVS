@@ -9,7 +9,7 @@ devices:
     prefer_deepstream_decoder: true
     connection_timeout_ms: 8000
     publish_topic: "/topic/camera/1"
-    control_topic: "/topic/camera/cmd"
+    control_topic: "/topic/camera/cmd/1"
 
   # - device_id: 2
   #   device_name: "rear_gate"
