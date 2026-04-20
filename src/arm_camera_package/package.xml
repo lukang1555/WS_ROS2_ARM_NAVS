@@ -12,6 +12,8 @@
   <depend>rclcpp</depend>
   <depend>ament_index_cpp</depend>
   <depend>std_msgs</depend>
+  <depend>arm_common_package</depend>
+  <depend>arm_ros_interfaces</depend>
   <depend>nlohmann-json3-dev</depend>
   <depend>yaml-cpp</depend>
 

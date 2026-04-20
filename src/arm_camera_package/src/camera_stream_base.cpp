@@ -87,12 +87,12 @@ namespace arm_camera_package
     } // namespace
 
     CameraStreamBase::CameraStreamBase(
-        std::string device_id,
+        int device_id,
         std::string stream_uri,
         StreamFrameCallback callback,
         bool prefer_deepstream_decoder,
         int connection_timeout_ms)
-        : device_id_(std::move(device_id)),
+        : device_id_(device_id),
           stream_uri_(std::move(stream_uri)),
           callback_(std::move(callback)),
           prefer_deepstream_decoder_(prefer_deepstream_decoder),
@@ -204,13 +204,14 @@ namespace arm_camera_package
 
         FrameMeta frame;
         frame.device_id = device_id_;
-        frame.frame_index = ++frame_index_;
         frame.width = width;
         frame.height = height;
         frame.pts_ns =
             (buffer != nullptr && GST_BUFFER_PTS_IS_VALID(buffer)) ? static_cast<int64_t>(GST_BUFFER_PTS(buffer))
                                                                    : 0;
-        frame.received_stamp = rclcpp::Clock(RCL_SYSTEM_TIME).now();
+        frame.receive_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                               std::chrono::steady_clock::now().time_since_epoch())
+                               .count();
         if (buffer != nullptr && width > 0 && height > 0)
         {
             const size_t expected_bgr_size = static_cast<size_t>(width) * static_cast<size_t>(height) * 3;
@@ -363,7 +364,6 @@ namespace arm_camera_package
 
         pipeline_ = candidate_pipeline;
         app_sink_ = candidate_sink;
-        frame_index_ = 0;
         running_.store(true);
         return true;
     }

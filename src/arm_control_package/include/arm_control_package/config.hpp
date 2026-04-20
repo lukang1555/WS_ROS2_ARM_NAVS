@@ -25,8 +25,8 @@ struct ApiServerConfig
 
 struct CanServerConfig
 {
-    std::string receive_topic_name{"/ros2can/rx"};
-    std::string transmit_topic_name{"/ros2can/tx"};
+    std::string receive_topic{"/ros2can/rx"};
+    std::string transmit_topic{"/ros2can/tx"};
     int qos_depth{100};
     uint8_t default_node_id{1};
 };
@@ -129,8 +129,8 @@ struct convert<arm_control_package::CanServerConfig>
     static Node encode(const arm_control_package::CanServerConfig &cfg)
     {
         Node node;
-        node["receive_topic_name"] = cfg.receive_topic_name;
-        node["transmit_topic_name"] = cfg.transmit_topic_name;
+        node["receive_topic"] = cfg.receive_topic;
+        node["transmit_topic"] = cfg.transmit_topic;
         node["qos_depth"] = cfg.qos_depth;
         node["default_node_id"] = static_cast<int>(cfg.default_node_id);
         return node;
@@ -143,10 +143,10 @@ struct convert<arm_control_package::CanServerConfig>
             return false;
         }
 
-        const YAML::Node receive_topic_node = node["receive_topic_name"];
-        const YAML::Node transmit_topic_node = node["transmit_topic_name"];
-        cfg.receive_topic_name = receive_topic_node ? receive_topic_node.as<std::string>() : "/ros2can/rx";
-        cfg.transmit_topic_name = transmit_topic_node ? transmit_topic_node.as<std::string>() : "/ros2can/tx";
+        const YAML::Node receive_topic_node = node["receive_topic"];
+        const YAML::Node transmit_topic_node = node["transmit_topic"];
+        cfg.receive_topic = receive_topic_node ? receive_topic_node.as<std::string>() : "/ros2can/rx";
+        cfg.transmit_topic = transmit_topic_node ? transmit_topic_node.as<std::string>() : "/ros2can/tx";
 
         const int qos_depth = node["qos_depth"] ? node["qos_depth"].as<int>() : 100;
         cfg.qos_depth = std::max(1, qos_depth);

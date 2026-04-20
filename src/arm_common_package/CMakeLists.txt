@@ -9,6 +9,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(ament_cmake REQUIRED)
+find_package(yaml-cpp REQUIRED)
+
+# arm_common_package keeps reusable headers only.
+# ROS 2 message definitions are maintained in arm_ros_interfaces.
 
 install(
   DIRECTORY include/
@@ -16,6 +20,7 @@ install(
 )
 
 ament_export_include_directories(include)
+ament_export_dependencies(yaml-cpp)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

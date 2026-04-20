@@ -8,10 +8,17 @@
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
 
-#include "arm_camera_package/camera_node_base.hpp"
-
 namespace arm_camera_package
 {
+    struct FrameMeta
+    {
+        int device_id;
+        int width{0};
+        int height{0};
+        int64_t pts_ns{0};
+        int64_t receive_ns{0};
+        std::vector<uint8_t> bgr_data;
+    };
 
     class CameraStreamBase
     {
@@ -41,7 +48,7 @@ namespace arm_camera_package
         std::string make_pipeline() const;
         void monitor_bus();
 
-        std::string device_id_;
+        int device_id_;
         std::string stream_uri_;
         StreamFrameCallback callback_;
         bool prefer_deepstream_decoder_{true};

@@ -21,7 +21,7 @@ namespace arm_control_package
     public:
         ArmControlNode(): rclcpp::Node("arm_control_node")
         {
-            const auto arm_config = load_arm_config();
+            const auto arm_config = load_arm_config_from_yaml();
             auto can_server_options = to_can_server_options(arm_config.can_server);
             auto api_server_options = to_api_server_options(arm_config.api_server);
             const auto supported_apis = arm_config.api_server.supported_apis.empty()
@@ -32,26 +32,19 @@ namespace arm_control_package
             api_service_ = std::make_shared<ApiService>(api_server_options, can_protocol_service_);
 
             api_service_->register_handlers(supported_apis);
-
-            // camera_sub_ = this->create_subscription<int>(
-            //     "/topic/camera/1",
-            //     qos,
-            //     std::bind(&ArmControlNode::on_camera_callback, this, std::placeholders::_1));
-
-            // lidar_sub_ = this->create_subscription<int>(
-            //     "/topic/lidar/1",
-            //     qos,
-            //     std::bind(&ArmControlNode::on_lidar_callback, this, std::placeholders::_1));
         }
-
-        void on_camera_callback(const std::shared_ptr<int> frame);
-        void on_lidar_callback(const std::shared_ptr<int> frame);
 
         ~ArmControlNode() override
         {
         }
 
     private:
+        ArmConfig load_arm_config_from_yaml()
+        {
+            arm_common_package::YamlConfigLoader<ArmConfig> loader(default_arm_config_path());
+            return loader.get_config();
+        }
+
         WebSocketServer::Options to_api_server_options(const ApiServerConfig &config)
         {
             WebSocketServer::Options options;
@@ -77,13 +70,9 @@ namespace arm_control_package
 
         std::shared_ptr<CanProtocolService> can_protocol_service_;
         std::shared_ptr<ApiService> api_service_;
-    };
+    receive_topic arm_control_package
 
-} // namespace arm_control_package
-
-int main(int argc, char **argv)
-{
-    rclcpp::init(argc, argv);
+int main(int argc, char **artransmit_topicnit(argc, argv);
     auto node = std::make_shared<arm_control_package::ArmControlNode>();
     rclcpp::spin(node);
     rclcpp::shutdown();

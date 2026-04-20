@@ -1,5 +1,5 @@
 devices:
-  - device_id: "cam_01"
+  - device_id: 1
     alias: "front_gate"
     stream_uri: "rtsp://admin:zhenjue888@10.0.0.248:554/Streaming/Channels/101"
     http_base_url: "http://10.0.0.248"
@@ -8,8 +8,10 @@ devices:
     stream_protocol: "rtsp"
     prefer_deepstream_decoder: true
     connection_timeout_ms: 8000
+    publish_topic: "/topic/camera/1"
+    control_topic: "/topic/camera/cmd"
 
-  # - device_id: "cam_02"
+  # - device_id: 2
   #   alias: "rear_gate"
   #   stream_uri: "rtsp://admin:123456@192.168.1.65:554/Streaming/Channels/101"
   #   http_base_url: "http://192.168.1.65"
@@ -18,3 +20,5 @@ devices:
   #   stream_protocol: "rtsp"
   #   prefer_deepstream_decoder: true
   #   connection_timeout_ms: 8000
+  #   publish_topic: "/topic/camera/2"
+  #   control_topic: "/topic/camera/cmd"

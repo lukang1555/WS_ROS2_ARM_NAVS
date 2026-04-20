@@ -16,6 +16,8 @@ find_package(std_msgs REQUIRED)
 find_package(CURL REQUIRED)
 find_package(PkgConfig REQUIRED)
 find_package(yaml-cpp REQUIRED)
+find_package(arm_common_package REQUIRED)
+find_package(arm_ros_interfaces REQUIRED)
 
 pkg_check_modules(GSTREAMER REQUIRED gstreamer-1.0 gstreamer-app-1.0)
 
@@ -45,6 +47,8 @@ ament_target_dependencies(arm_camera_core
   ament_index_cpp
   rclcpp
   std_msgs
+  arm_common_package
+  arm_ros_interfaces
 )
 
 add_executable(arm_camera_node

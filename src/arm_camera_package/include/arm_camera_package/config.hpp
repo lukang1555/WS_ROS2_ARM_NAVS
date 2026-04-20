@@ -11,7 +11,7 @@ namespace arm_camera_package
 {
     struct CameraConfig
     {
-        std::string device_id;
+        int device_id;
         std::vector<std::string> aliases;
         std::string stream_uri;
         std::string http_base_url;
@@ -20,9 +20,11 @@ namespace arm_camera_package
         std::string stream_protocol{"rtsp"};
         bool prefer_deepstream_decoder{true};
         int connection_timeout_ms{8000};
+        std::string publish_topic{""};
+        std::string control_topic{""};
     };
 
-    struct config
+    struct Config
     {
         std::vector<CameraConfig> devices;
     };
@@ -32,33 +34,16 @@ namespace arm_camera_package
         return ament_index_cpp::get_package_share_directory("arm_camera_package") + "/config/config.yaml";
     }
 
-    inline bool load_config_from_file(
-        const std::string &file_path,
-        config *cfg,
-        std::string *error)
+    inline Config load_config(const std::string &file_path)
     {
-        if (cfg == nullptr)
-        {
-            if (error != nullptr)
-            {
-                *error = "camera config output is null";
-            }
-            return false;
-        }
-
         try
         {
-            const YAML::Node root = YAML::LoadFile(file_path);
-            *cfg = root.as<config>();
-            return true;
+            arm_common_package::YamlConfigLoader<Config> loader(file_path);
+            return loader.get_config();
         }
         catch (const std::exception &ex)
         {
-            if (error != nullptr)
-            {
-                *error = ex.what();
-            }
-            return false;
+            return Config{};
         }
     }
 }
@@ -87,6 +72,8 @@ namespace YAML
             node["stream_protocol"] = cfg.stream_protocol;
             node["prefer_deepstream_decoder"] = cfg.prefer_deepstream_decoder;
             node["connection_timeout_ms"] = cfg.connection_timeout_ms;
+            node["publish_topic"] = cfg.publish_topic;
+            node["control_topic"] = cfg.control_topic;
             return node;
         }
 
@@ -97,7 +84,7 @@ namespace YAML
                 return false;
             }
 
-            cfg.device_id = node["device_id"] ? node["device_id"].as<std::string>() : std::string{};
+            cfg.device_id = node["device_id"] ? node["device_id"].as<int>() : 0;
             cfg.stream_uri = node["stream_uri"] ? node["stream_uri"].as<std::string>() : std::string{};
             if (cfg.stream_uri.empty() && node["rtsp_url"])
             {
@@ -120,6 +107,9 @@ namespace YAML
                 cfg.connection_timeout_ms = 1000;
             }
 
+            cfg.publish_topic = node["publish_topic"] ? node["publish_topic"].as<std::string>() : std::string{};
+            cfg.control_topic = node["control_topic"] ? node["control_topic"].as<std::string>() : std::string{};
+
             cfg.aliases.clear();
             if (node["alias"])
             {
@@ -141,33 +131,21 @@ namespace YAML
                     { return alias.empty(); }),
                 cfg.aliases.end());
 
-            if (cfg.device_id.empty())
-            {
-                if (!cfg.aliases.empty())
-                {
-                    cfg.device_id = cfg.aliases.front();
-                }
-                else
-                {
-                    return false;
-                }
-            }
-
             return true;
         }
     };
 
     template <>
-    struct convert<arm_camera_package::config>
+    struct convert<arm_camera_package::Config>
     {
-        static Node encode(const arm_camera_package::config &cfg)
+        static Node encode(const arm_camera_package::Config &cfg)
         {
             Node node;
             node["devices"] = cfg.devices;
             return node;
         }
 
-        static bool decode(const Node &node, arm_camera_package::config &cfg)
+        static bool decode(const Node &node, arm_camera_package::Config &cfg)
         {
             cfg.devices.clear();
             if (!node)

@@ -14,7 +14,6 @@ find_package(ament_index_cpp REQUIRED)
 find_package(can_msgs REQUIRED)
 find_package(arm_common_package REQUIRED)
 find_package(Boost REQUIRED COMPONENTS system)
-find_package(yaml-cpp REQUIRED)
 
 add_executable(arm_control_node
   src/services/can_protocol_service.cpp
