@@ -13,7 +13,9 @@ find_package(rclcpp REQUIRED)
 find_package(ament_index_cpp REQUIRED)
 find_package(can_msgs REQUIRED)
 find_package(arm_common_package REQUIRED)
+find_package(arm_ros_interfaces REQUIRED)
 find_package(Boost REQUIRED COMPONENTS system)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 
 add_executable(arm_control_node
   src/services/can_protocol_service.cpp
@@ -29,6 +31,7 @@ target_include_directories(arm_control_node
 target_link_libraries(arm_control_node
   Boost::system
   yaml-cpp
+  ${OpenCV_LIBS}
 )
 
 ament_target_dependencies(arm_control_node
@@ -36,6 +39,7 @@ ament_target_dependencies(arm_control_node
   ament_index_cpp
   can_msgs
   arm_common_package
+  arm_ros_interfaces
 )
 
 install(

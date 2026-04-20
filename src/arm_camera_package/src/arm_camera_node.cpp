@@ -1,3 +1,6 @@
+
+#pragma once
+
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -9,8 +12,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include <nlohmann/json.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <nlohmann/json.hpp>
 #include <std_msgs/msg/string.hpp>
 
 #include "arm_camera_package/camera_node_base.hpp"
@@ -72,11 +75,6 @@ namespace arm_camera_package
     private:
         void on_frame_received(const ImageFrameMsg &frame) override
         {
-            if (frame.data_size > 0)
-            {
-                cv::imwrite("/home/ws_ros2_arm_navs/src/frame.jpg", cv::Mat(frame.height, frame.width, CV_8UC3, const_cast<uint8_t *>(frame.data.data())));
-            }
-
             std::lock_guard<std::mutex> lock(publish_mutex_);
             {
                 auto it = device_publishers_.find(frame.device_id);
