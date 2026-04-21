@@ -1,5 +1,7 @@
 #pragma once
 
+#include <can_msgs/msg/frame.hpp>
+
 #include "arm_common_package/arm_api.hpp"
 #include "arm_common_package/arm_msg.hpp"
 #include "arm_common_package/msg_base.hpp"
@@ -10,6 +12,9 @@ namespace arm_control_package
     using MessageEnvelope = arm_common_package::MessageEnvelope;
 	using ArmMsg = arm_common_package::ArmMsg;
 	using MessageCodec = arm_common_package::MessageCodec;
+    using CanRosMsg = can_msgs::msg::Frame;
+    using RosCanFrame = arm_common_package::RosCanFrame;
+
 
     enum class JobFlag
     {
@@ -17,6 +22,7 @@ namespace arm_control_package
         START = 1,
         STOP = 2,
     };
+
 
     enum class JobStatus
     {
@@ -28,6 +34,7 @@ namespace arm_control_package
         FAILED = 5
     };
 
+
     enum class TaskType
     {
         None = 0,
@@ -35,6 +42,7 @@ namespace arm_control_package
         LAND = 2,
         RESET = 3,
     };
+
 
     enum class ArmCmdType
     {
@@ -46,6 +54,7 @@ namespace arm_control_package
         TELEMETRY_400 = 5,
     };
 
+
     inline ArmCmdType parse_arm_cmd_type(const std::string &cmd_type)
     {
         if (cmd_type == "switch") return ArmCmdType::SWITCH;
@@ -55,6 +64,7 @@ namespace arm_control_package
         if (cmd_type == "telemetry_400") return ArmCmdType::TELEMETRY_400;
         return ArmCmdType::None;
     }
+
 
     inline std::string arm_cmd_type_to_string(ArmCmdType cmd_type)
     {
@@ -75,6 +85,7 @@ namespace arm_control_package
         }
     }
 
+    
     inline int get_arm_frame_id(ArmCmdType cmd_type)
     {
         switch (cmd_type)

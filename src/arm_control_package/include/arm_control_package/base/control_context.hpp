@@ -12,16 +12,16 @@ namespace arm_control_package
     class ControlContext
     {
     public:
-        void set_arm_msg(const ArmMsg &msg)
+        void set_arm_status(const ArmMsg &status)
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            arm_msg_ = msg;
+            arm_status_ = status;
         }
 
-        ArmMsg get_arm_msg() const
+        ArmMsg get_arm_status() const
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            return arm_msg_;
+            return arm_status_;
         }
 
         void set_task_type(TaskType task_type)
@@ -58,7 +58,7 @@ namespace arm_control_package
         std::string robot_id_;
 
         mutable std::mutex mutex_;
-        ArmMsg arm_msg_;
+        ArmMsg arm_status_;
         TaskType task_type_{TaskType::None};
         JobStatus job_status_{JobStatus::None};
     };

@@ -4,6 +4,7 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include <opencv2/opencv.hpp>
+#include "sensor_msgs/msg/point_cloud2.hpp"
 
 #include "arm_common_package/arm_api.hpp"
 #include "arm_control_package/config.hpp"
@@ -27,22 +28,52 @@ public:
         const auto api_server_options = to_api_server_options(arm_config.api_server);
 
         control_context_ = std::make_shared<ControlContext>(arm_config.robot_id);
+
         can_protocol_service_ = std::make_shared<CanProtocolService>(*this, can_server_options);
+        can_protocol_service_->register_on_change_handler([this](const ArmMsg status)
+        {
+            // 更新控制上下文中的机械臂状态，供后续查询使用
+            this->control_context_->set_arm_status(status);                   
+        });
+        
         api_service_ = std::make_shared<ApiService>(api_server_options, can_protocol_service_, control_context_);
         api_service_->register_handlers();
 
-        device_subscription_ = this->create_subscription<ImageFrameMsg>(
-            "/hk/camera_1", rclcpp::QoS(10),
-            [this](const ImageFrameMsg::SharedPtr msg)
-            {
-                this->on_device_callback(std::move(*msg));
-            });
+        init_device_subscription({1, 2});
     }
 
     ~ArmControlNode() override = default;
 
 private:
-    void on_device_callback(const ImageFrameMsg& frame)
+    void init_device_subscription(std::vector<int> device_ids)
+    {
+        for (int device_id : device_ids)
+        {
+            std::string camera_topic_name = "/hk/camera_" + std::to_string(device_id);
+            auto camera_subscription_ = this->create_subscription<ImageFrameMsg>(
+                camera_topic_name, rclcpp::QoS(10),
+                [this](const ImageFrameMsg::SharedPtr msg)
+                {
+                    this->on_camera_callback(std::move(*msg));
+                }
+            );
+            camera_subscriptions_.push_back(camera_subscription_);
+
+            std::string lidar_topic_name = "/hesai/lidar_points_" + std::to_string(device_id);
+            auto lidar_subscription_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
+                lidar_topic_name, rclcpp::QoS(10),
+                [this](const sensor_msgs::msg::PointCloud2::SharedPtr msg)
+                {
+                    this->on_lidar_callback(std::move(msg));
+                }
+            );
+            lidar_subscriptions_.push_back(lidar_subscription_);
+
+            std::cout << "Subscribed to camera topic: " << camera_topic_name << ", lidar topic: " << lidar_topic_name << std::endl;
+        }
+    }
+
+    void on_camera_callback(const ImageFrameMsg& frame)
     {
         auto start_0 = frame.pts_ns;
         auto start = frame.receive_ns;
@@ -54,6 +85,11 @@ private:
         {
             cv::imwrite("/home/ws_ros2_arm_navs/src/frame.jpg", cv::Mat(frame.height, frame.width, CV_8UC3, const_cast<uint8_t *>(frame.data.data())));
         }
+    }
+
+    void on_lidar_callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
+    {
+        std::cout << "Received PointCloud2 message, height: " << msg->height << ", width: " << msg->width << ", point_step: " << msg->point_step << std::endl;
     }
 
     static WebSocketServer::Options to_api_server_options(const ApiServerConfig &config)
@@ -83,7 +119,9 @@ private:
     std::shared_ptr<CanProtocolService> can_protocol_service_;
     std::shared_ptr<ApiService> api_service_;
 
-    rclcpp::Subscription<ImageFrameMsg>::SharedPtr device_subscription_;
+    std::vector<rclcpp::Subscription<ImageFrameMsg>::SharedPtr> camera_subscriptions_;
+    std::vector<rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr> lidar_subscriptions_;
+
 };
 
 } // namespace arm_control_package

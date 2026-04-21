@@ -26,10 +26,10 @@ namespace arm_control_package
     public:
         void register_handlers();
 
-        ApiService(WebSocketServer::Options options, std::shared_ptr<CanProtocolService> can_protocol_service, std::shared_ptr<ControlContext> control_handle)
+        ApiService(WebSocketServer::Options options, std::shared_ptr<CanProtocolService> can_protocol_service, std::shared_ptr<ControlContext> control_context)
             : websocket_options_(options),
               can_protocol_service_(can_protocol_service),
-              control_handle_(control_handle)
+              control_context_(control_context)
         {
             websocket_server_ = std::make_unique<WebSocketServer>(
                 std::move(options),
@@ -75,6 +75,6 @@ namespace arm_control_package
         WebSocketServer::Options websocket_options_;
         std::unique_ptr<WebSocketServer> websocket_server_;
         std::shared_ptr<CanProtocolService> can_protocol_service_;
-        std::shared_ptr<ControlContext> control_handle_;
+        std::shared_ptr<ControlContext> control_context_;
     };
 }

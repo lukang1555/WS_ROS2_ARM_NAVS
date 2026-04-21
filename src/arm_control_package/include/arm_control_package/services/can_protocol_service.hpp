@@ -9,17 +9,14 @@
 #include <nlohmann/json.hpp>
 #include <rclcpp/rclcpp.hpp>
 
-#include "arm_common_package/arm_msg.hpp"
+#include "arm_control_package/base/global.hpp"
 
 namespace arm_control_package
 {
-
-    using CanRosMsg = can_msgs::msg::Frame;
-    using RosCanFrame = arm_common_package::RosCanFrame;
-    using ArmMsg = arm_common_package::ArmMsg;
-
     class CanProtocolService
     {
+    using OnChangeHandler = std::function<void(const ArmMsg)>;
+
     public:
         struct Options
         {
@@ -41,7 +38,10 @@ namespace arm_control_package
             nlohmann::json *decoded_out,
             std::string *error);
 
-        std::string backend_name() const;
+        void register_on_change_handler(OnChangeHandler handler)
+        {
+            on_change_handler_ = std::move(handler);
+        }
 
     private:
         void on_can_receive(const typename CanRosMsg::SharedPtr msg);
@@ -63,6 +63,9 @@ namespace arm_control_package
 
         rclcpp::Publisher<CanRosMsg>::SharedPtr transmit_pub_;
         rclcpp::Subscription<CanRosMsg>::SharedPtr receive_sub_;
+
+        // 发送和接收都触发change handler，确保外部状态及时更新
+        OnChangeHandler on_change_handler_ = nullptr;
     };
 
 } // namespace arm_control_package

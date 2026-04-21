@@ -5,13 +5,6 @@
 
 namespace arm_control_package
 {
-    namespace
-    {
-
-        constexpr const char *backendCanMsgs = "can_msgs/msg/Frame";
-
-    } // namespace
-
     CanProtocolService::CanProtocolService(rclcpp::Node &node, Options options)
         : node_(node),
           options_(std::move(options))
@@ -67,12 +60,12 @@ namespace arm_control_package
             *decoded_out = decoded;
         }
 
-        return true;
-    }
+        if (on_change_handler_ != nullptr)
+        {
+            on_change_handler_(status_);
+        }
 
-    std::string CanProtocolService::backend_name() const
-    {
-        return backendCanMsgs;
+        return true;
     }
 
     void CanProtocolService::on_can_receive(const typename CanRosMsg::SharedPtr msg)
@@ -90,6 +83,11 @@ namespace arm_control_package
 
         std::lock_guard<std::mutex> lock(status_mutex_);
         (void)apply_plc_feedback_frame(frame, status_);
+
+        if (on_change_handler_ != nullptr)
+        {
+            on_change_handler_(status_);
+        }
     }
 
     void CanProtocolService::publish_can_frame(const RosCanFrame &frame)
