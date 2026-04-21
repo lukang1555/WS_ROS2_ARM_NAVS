@@ -34,7 +34,7 @@ public:
         api_service_->register_handlers(supported_apis);
 
         device_subscription_ = this->create_subscription<ImageFrameMsg>(
-            "/topic/camera/c_1", rclcpp::QoS(10),
+            "/hk/camera_1", rclcpp::QoS(10),
             [this](const ImageFrameMsg::SharedPtr msg)
             {
                 this->on_device_callback(std::move(*msg));

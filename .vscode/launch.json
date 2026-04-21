@@ -12,7 +12,15 @@
             "env": {
                 "PYTHONDONTWRITEBYTECODE": "1"
             }
+        },
+        {
+            "name": "hesai_ros_driver",
+            "type": "ros2",
+            "request": "launch",
+            "target": "${workspaceFolder}/src/HesaiLidar_ROS_2.0/launch/start.py",
+            "env": {
+                "PYTHONDONTWRITEBYTECODE": "1"
+            }
         }
-
     ]
 }

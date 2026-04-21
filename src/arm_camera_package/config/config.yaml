@@ -8,8 +8,8 @@ devices:
     stream_protocol: "rtsp"
     prefer_deepstream_decoder: true
     connection_timeout_ms: 8000
-    publish_topic: "/topic/camera/c_1"
-    control_topic: "/topic/camera/cmd/1"
+    publish_topic: "/hk/camera_1"
+    control_topic: "/hk/cmd/camera_1"
 
   # - device_id: 2
   #   device_name: "rear_gate"
