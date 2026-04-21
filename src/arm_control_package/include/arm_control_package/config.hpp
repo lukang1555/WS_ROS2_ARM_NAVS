@@ -22,7 +22,6 @@ struct ApiServerConfig
     int64_t duplicate_ttl_ms{60000};
     size_t high_priority_worker_threads{2};
     size_t normal_priority_worker_threads{4};
-    std::vector<std::string> supported_apis;
 };
 
 struct CanServerConfig
@@ -77,7 +76,6 @@ struct convert<arm_control_package::ApiServerConfig>
         node["duplicate_ttl_ms"] = cfg.duplicate_ttl_ms;
         node["high_priority_worker_threads"] = cfg.high_priority_worker_threads;
         node["normal_priority_worker_threads"] = cfg.normal_priority_worker_threads;
-        node["supported_apis"] = cfg.supported_apis;
         return node;
     }
 
@@ -107,20 +105,6 @@ struct convert<arm_control_package::ApiServerConfig>
 
         cfg.high_priority_worker_threads = static_cast<size_t>(std::max(1, high_threads));
         cfg.normal_priority_worker_threads = static_cast<size_t>(std::max(1, normal_threads));
-
-        cfg.supported_apis.clear();
-        const YAML::Node api_node = node["supported_apis"];
-        if (api_node && api_node.IsSequence())
-        {
-            for (const auto &item : api_node)
-            {
-                if (item.IsScalar())
-                {
-                    cfg.supported_apis.push_back(item.as<std::string>());
-                }
-            }
-        }
-
         return true;
     }
 };

@@ -13,12 +13,14 @@ namespace arm_common_package
         ArmStatusQuery,
         ArmStatusRsp,
         ArmControlCmd,
+        ArmControlCmdRsp,
         MapObstacleQuery,
         MapObstacleRsp,
         ArmSafetyConfig,
         ArmLogQuery,
         ArmLogQueryRsp,
         ArmControlAuthReq,
+        ArmControlAuthRsp,
     };
 
     inline const char *api_to_string(ArmApi api)
@@ -35,6 +37,8 @@ namespace arm_common_package
             return "ARM_STATUS_RSP";
         case ArmApi::ArmControlCmd:
             return "ARM_CONTROL_CMD";
+        case ArmApi::ArmControlCmdRsp:
+            return "ARM_CONTROL_CMD_RSP";
         case ArmApi::MapObstacleQuery:
             return "MAP_OBSTACLE_QUERY";
         case ArmApi::MapObstacleRsp:
@@ -47,6 +51,8 @@ namespace arm_common_package
             return "ARM_LOG_QUERY_RSP";
         case ArmApi::ArmControlAuthReq:
             return "ARM_CONTROL_AUTH_REQ";
+        case ArmApi::ArmControlAuthRsp:
+            return "ARM_CONTROL_AUTH_RSP";
         }
         return "";
     }
@@ -59,12 +65,14 @@ namespace arm_common_package
             api_to_string(ArmApi::ArmStatusQuery),
             api_to_string(ArmApi::ArmStatusRsp),
             api_to_string(ArmApi::ArmControlCmd),
+            api_to_string(ArmApi::ArmControlCmdRsp),
             api_to_string(ArmApi::MapObstacleQuery),
             api_to_string(ArmApi::MapObstacleRsp),
             api_to_string(ArmApi::ArmSafetyConfig),
             api_to_string(ArmApi::ArmLogQuery),
             api_to_string(ArmApi::ArmLogQueryRsp),
             api_to_string(ArmApi::ArmControlAuthReq),
+            api_to_string(ArmApi::ArmControlAuthRsp),
         };
         return apiNames;
     }

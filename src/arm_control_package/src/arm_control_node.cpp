@@ -25,13 +25,11 @@ public:
         const ArmConfig arm_config = load_arm_config();
         const auto can_server_options = to_can_server_options(arm_config.can_server);
         const auto api_server_options = to_api_server_options(arm_config.api_server);
-        const auto supported_apis = arm_config.api_server.supported_apis.empty()
-                                       ? arm_common_package::default_supported_api_names()
-                                       : arm_config.api_server.supported_apis;
 
+        control_context_ = std::make_shared<ControlContext>(arm_config.robot_id);
         can_protocol_service_ = std::make_shared<CanProtocolService>(*this, can_server_options);
-        api_service_ = std::make_shared<ApiService>(api_server_options, can_protocol_service_);
-        api_service_->register_handlers(supported_apis);
+        api_service_ = std::make_shared<ApiService>(api_server_options, can_protocol_service_, control_context_);
+        api_service_->register_handlers();
 
         device_subscription_ = this->create_subscription<ImageFrameMsg>(
             "/hk/camera_1", rclcpp::QoS(10),
@@ -52,10 +50,10 @@ private:
         auto latency_ms = (end - start) / 1e6;
         std::cout << "on_device_callback, latency: " << latency_ms << " ms, pts_ns: " << start_0 / 1e6 << " ms" << std::endl;
 
-        // if (frame.data_size > 0)
-        // {
-        //     cv::imwrite("/home/ws_ros2_arm_navs/src/frame.jpg", cv::Mat(frame.height, frame.width, CV_8UC3, const_cast<uint8_t *>(frame.data.data())));
-        // }
+        if (frame.data_size > 0)
+        {
+            cv::imwrite("/home/ws_ros2_arm_navs/src/frame.jpg", cv::Mat(frame.height, frame.width, CV_8UC3, const_cast<uint8_t *>(frame.data.data())));
+        }
     }
 
     static WebSocketServer::Options to_api_server_options(const ApiServerConfig &config)
@@ -81,6 +79,7 @@ private:
         return options;
     }
 
+    std::shared_ptr<ControlContext> control_context_;
     std::shared_ptr<CanProtocolService> can_protocol_service_;
     std::shared_ptr<ApiService> api_service_;
 
@@ -91,9 +90,33 @@ private:
 
 int main(int argc, char **argv)
 {
-    rclcpp::init(argc, argv);
-    auto node = std::make_shared<arm_control_package::ArmControlNode>();
-    rclcpp::spin(node);
-    rclcpp::shutdown();
-    return 0;
+    try
+    {
+        rclcpp::init(argc, argv);
+        auto node = std::make_shared<arm_control_package::ArmControlNode>();
+        auto executor = std::make_shared<rclcpp::executors::MultiThreadedExecutor>(rclcpp::ExecutorOptions(), 8);
+        executor->add_node(node);
+        executor->spin();
+
+        rclcpp::shutdown();
+        return 0;
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Exception in main: " << e.what() << std::endl;
+        if (rclcpp::ok())
+        {
+            rclcpp::shutdown();
+        }
+        return 1;
+    }
+    catch (...)
+    {
+        std::cerr << "Unknown exception in main" << std::endl;
+        if (rclcpp::ok())
+        {
+            rclcpp::shutdown();
+        }
+        return 1;
+    }
 }

@@ -8,7 +8,7 @@ namespace arm_control_package
     namespace
     {
 
-        constexpr const char *kBackendCanMsgs = "can_msgs/msg/Frame";
+        constexpr const char *backendCanMsgs = "can_msgs/msg/Frame";
 
     } // namespace
 
@@ -17,11 +17,11 @@ namespace arm_control_package
           options_(std::move(options))
     {
         const auto qos = rclcpp::QoS(static_cast<size_t>(std::max(1, options_.qos_depth)));
-        tx_pub_ = node_.create_publisher<CanRosMsg>(options_.can_transmit_topic, qos);
-        rx_sub_ = node_.create_subscription<CanRosMsg>(
+        transmit_pub_ = node_.create_publisher<CanRosMsg>(options_.can_transmit_topic, qos);
+        receive_sub_ = node_.create_subscription<CanRosMsg>(
             options_.can_receive_topic,
             qos,
-            std::bind(&CanProtocolService::on_can_rx, this, std::placeholders::_1));
+            std::bind(&CanProtocolService::on_can_receive, this, std::placeholders::_1));
     }
 
     ArmMsg CanProtocolService::get_status_snapshot() const
@@ -72,10 +72,10 @@ namespace arm_control_package
 
     std::string CanProtocolService::backend_name() const
     {
-        return kBackendCanMsgs;
+        return backendCanMsgs;
     }
 
-    void CanProtocolService::on_can_rx(const typename CanRosMsg::SharedPtr msg)
+    void CanProtocolService::on_can_receive(const typename CanRosMsg::SharedPtr msg)
     {
         RosCanFrame frame;
         frame.id = msg->id;
@@ -105,7 +105,7 @@ namespace arm_control_package
             msg.data[i] = frame.data[i];
         }
 
-        tx_pub_->publish(msg);
+        transmit_pub_->publish(msg);
     }
 
     bool CanProtocolService::decode_cmd_payload(
@@ -129,31 +129,31 @@ namespace arm_control_package
 
         if (cmd_type == "switch")
         {
-            *base_id = arm_common_package::kCanBaseAiToPlcSwitch;
+            *base_id = arm_common_package::CanBaseAiToPlcSwitch;
             *decoded = arm_common_package::to_json(arm_common_package::decode_ai_to_plc_switch(*data));
             return true;
         }
         if (cmd_type == "analog")
         {
-            *base_id = arm_common_package::kCanBaseAiToPlcAnalog;
+            *base_id = arm_common_package::CanBaseAiToPlcAnalog;
             *decoded = arm_common_package::to_json(arm_common_package::decode_ai_to_plc_analog(*data));
             return true;
         }
         if (cmd_type == "status")
         {
-            *base_id = arm_common_package::kCanBasePlcToAiStatus;
+            *base_id = arm_common_package::CanBasePlcToAiStatus;
             *decoded = arm_common_package::to_json(arm_common_package::decode_plc_to_ai_status(*data));
             return true;
         }
         if (cmd_type == "telemetry_300")
         {
-            *base_id = arm_common_package::kCanBasePlcToAiTelemetry300;
+            *base_id = arm_common_package::CanBasePlcToAiTelemetry300;
             *decoded = arm_common_package::to_json(arm_common_package::decode_plc_to_ai_telemetry_300(*data));
             return true;
         }
         if (cmd_type == "telemetry_400")
         {
-            *base_id = arm_common_package::kCanBasePlcToAiTelemetry400;
+            *base_id = arm_common_package::CanBasePlcToAiTelemetry400;
             *decoded = arm_common_package::to_json(arm_common_package::decode_plc_to_ai_telemetry_400(*data));
             return true;
         }

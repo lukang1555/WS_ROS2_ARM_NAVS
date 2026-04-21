@@ -36,7 +36,7 @@ namespace arm_common_package
     struct MessageEnvelope
     {
         std::string v{"1.0"};
-        std::string type{"payload"};
+        std::string type{"payload"};  // none, payload, ack, ping, pong，其中none啥都不处理
         std::string api;
         std::string msg_id;
         std::string identity;

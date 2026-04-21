@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
@@ -9,33 +10,35 @@
 
 #include <rclcpp/rclcpp.hpp>
 
-#include "arm_common_package/arm_api.hpp"
 #include "arm_control_package/net/websocket_server.hpp"
-#include "arm_control_package/net/handles/camera_handle.hpp"
-#include "arm_control_package/net/handles/control_handle.hpp"
+#include "arm_control_package/services/can_protocol_service.hpp"
+#include "arm_control_package/base/control_context.hpp"
 
 namespace arm_control_package
 {
     using ArmApi = arm_common_package::ArmApi;
     using MessageEnvelope = arm_common_package::MessageEnvelope;
+	using ArmMsg = arm_common_package::ArmMsg;
+	using MessageCodec = arm_common_package::MessageCodec;
 
     class ApiService
     {
     public:
-        void register_handlers(const std::vector<std::string> &supported_apis);
+        void register_handlers();
 
-        ApiService(WebSocketServer::Options options, std::shared_ptr<CanProtocolService> can_protocol_service)
-            : options_(options),
-              can_protocol_service_(can_protocol_service)
+        ApiService(WebSocketServer::Options options, std::shared_ptr<CanProtocolService> can_protocol_service, std::shared_ptr<ControlContext> control_handle)
+            : websocket_options_(options),
+              can_protocol_service_(can_protocol_service),
+              control_handle_(control_handle)
         {
-            server_ = std::make_unique<WebSocketServer>(
+            websocket_server_ = std::make_unique<WebSocketServer>(
                 std::move(options),
                 [this](const std::string &, const std::string &)
                 {
                     // TODO
                 });
 
-            if (!server_->start())
+            if (!websocket_server_->start())
             {
                 throw std::runtime_error("failed to start websocket server");
             }
@@ -43,104 +46,35 @@ namespace arm_control_package
 
         ~ApiService()
         {
-            if (server_)
+            if (websocket_server_)
             {
-                server_->stop();
+                websocket_server_->stop();
             }
         }
 
     private:
         void register_if_enabled(
-            const std::unordered_set<std::string> &enabled,
             ArmApi api,
             WebSocketServer::ApiHandler handler,
-            WebSocketServer::HandlerOptions handler_options = WebSocketServer::HandlerOptions{});
-
-        void register_core_handlers(const std::unordered_set<std::string> &enabled);
-
-        void register_noop_handlers(const std::unordered_set<std::string> &enabled);
-
-        WebSocketServer::Options options_;
-        CameraHandle camera_handle_;
-        ControlHandle control_handle_;
-        std::unique_ptr<WebSocketServer> server_;
-
-        std::shared_ptr<CanProtocolService> can_protocol_service_;
-    };
-
-
-    inline void ApiService::register_handlers(const std::vector<std::string> &supported_apis)
-    {
-        const std::unordered_set<std::string> enabled(supported_apis.begin(), supported_apis.end());
-        register_core_handlers(enabled);
-        register_noop_handlers(enabled);
-    }
-
-    inline void ApiService::register_if_enabled(
-        const std::unordered_set<std::string> &enabled,
-        ArmApi api,
-        WebSocketServer::ApiHandler handler,
-        WebSocketServer::HandlerOptions handler_options)
-    {
-        const std::string api_name = api_to_string(api);
-        if (!enabled.empty() && enabled.count(api_name) == 0)
+            WebSocketServer::HandlerOptions handler_options = WebSocketServer::HandlerOptions{})
         {
-            return;
+            const std::string api_name = api_to_string(api);
+            if (api_name.empty() || !handler)
+            {
+                return;
+            }
+
+            websocket_server_->register_handler(api_name, std::move(handler), handler_options);
         }
-        server_->register_handler(api_name, std::move(handler), handler_options);
-    }
 
-    inline void ApiService::register_core_handlers(const std::unordered_set<std::string> &enabled)
-    {
-        register_if_enabled(
-            enabled,
-            ArmApi::ArmStatusQuery,
-            [this](const MessageEnvelope &request)
-            {
-                return camera_handle_.handle_arm_status_query(
-                    request,
-                    can_protocol_service_->get_status_snapshot(),
-                    options_.identity);
-            });
+        void register_auth_handler();
 
-        register_if_enabled(
-            enabled,
-            ArmApi::ArmLogQuery,
-            [this](const MessageEnvelope &request)
-            {
-                return camera_handle_.handle_arm_log_query(request, options_.identity);
-            });
+        void register_arm_cmd_handler();
 
-        register_if_enabled(
-            enabled,
-            ArmApi::ArmAutoJobReq,
-            [this](const MessageEnvelope &request)
-            {
-                return control_handle_.handle_arm_auto_job_req(request, options_.identity);
-            });
-
-        register_if_enabled(
-            enabled,
-            ArmApi::ArmControlCmd,
-            [this](const MessageEnvelope &request)
-            {
-                return control_handle_.handle_arm_control_cmd(request, options_.identity, can_protocol_service_);
-            },
-            WebSocketServer::HandlerOptions{WebSocketServer::ApiPriority::High});
-    }
-
-    inline void ApiService::register_noop_handlers(const std::unordered_set<std::string> &enabled)
-    {
-        auto noop_handler = [](const MessageEnvelope &)
-        {
-            return std::vector<MessageEnvelope>{};
-        };
-
-        register_if_enabled(enabled, ArmApi::ArmAutoJobRsp, noop_handler);
-        register_if_enabled(enabled, ArmApi::ArmStatusRsp, noop_handler);
-        register_if_enabled(enabled, ArmApi::MapObstacleRsp, noop_handler);
-        register_if_enabled(enabled, ArmApi::ArmSafetyConfig, noop_handler);
-        register_if_enabled(enabled, ArmApi::ArmLogQueryRsp, noop_handler);
-        register_if_enabled(enabled, ArmApi::ArmControlAuthReq, noop_handler);
-    }
+        std::string auth_cmd_identity;
+        WebSocketServer::Options websocket_options_;
+        std::unique_ptr<WebSocketServer> websocket_server_;
+        std::shared_ptr<CanProtocolService> can_protocol_service_;
+        std::shared_ptr<ControlContext> control_handle_;
+    };
 }

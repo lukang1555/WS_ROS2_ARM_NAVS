@@ -44,7 +44,7 @@ namespace arm_control_package
         std::string backend_name() const;
 
     private:
-        void on_can_rx(const typename CanRosMsg::SharedPtr msg);
+        void on_can_receive(const typename CanRosMsg::SharedPtr msg);
         void publish_can_frame(const RosCanFrame &frame);
 
         static bool decode_cmd_payload(
@@ -61,8 +61,8 @@ namespace arm_control_package
         mutable std::mutex status_mutex_;
         ArmMsg status_;
 
-        rclcpp::Publisher<CanRosMsg>::SharedPtr tx_pub_;
-        rclcpp::Subscription<CanRosMsg>::SharedPtr rx_sub_;
+        rclcpp::Publisher<CanRosMsg>::SharedPtr transmit_pub_;
+        rclcpp::Subscription<CanRosMsg>::SharedPtr receive_sub_;
     };
 
 } // namespace arm_control_package

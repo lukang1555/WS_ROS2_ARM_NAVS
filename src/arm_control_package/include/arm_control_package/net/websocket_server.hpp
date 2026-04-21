@@ -17,7 +17,7 @@
 #include <boost/beast/websocket.hpp>
 #include <nlohmann/json.hpp>
 
-#include "arm_common_package/msg_base.hpp"
+#include "arm_control_package/base/global.hpp"
 
 namespace arm_control_package
 {
@@ -473,6 +473,10 @@ namespace arm_control_package
 				}
 				for (auto response : responses)
 				{
+					if (response.type == "none")
+					{
+						continue;
+					}
 					normalize_outgoing(response);
 					send_message(response, session);
 				}

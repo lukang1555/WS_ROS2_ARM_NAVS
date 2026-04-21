@@ -12,18 +12,6 @@ api_server:
   duplicate_ttl_ms: 60000
   high_priority_worker_threads: 2
   normal_priority_worker_threads: 4
-  supported_apis:
-      - "ARM_AUTO_JOB_REQ"
-      - "ARM_AUTO_JOB_RSP"
-      - "ARM_STATUS_QUERY"
-      - "ARM_STATUS_RSP"
-      - "ARM_CONTROL_CMD"
-      - "MAP_OBSTACLE_QUERY"
-      - "MAP_OBSTACLE_RSP"
-      - "ARM_SAFETY_CONFIG"
-      - "ARM_LOG_QUERY"
-      - "ARM_LOG_QUERY_RSP"
-      - "ARM_CONTROL_AUTH_REQ"
 client_whitelist:
     - "IPAD-0001"
     - "IPAD-0002"

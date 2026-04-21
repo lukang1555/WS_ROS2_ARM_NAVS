@@ -12,13 +12,13 @@
 namespace arm_common_package
 {
 
-    constexpr uint16_t kCanBaseAiToPlcSwitch = 0x180;
-    constexpr uint16_t kCanBasePlcToAiStatus = 0x200;
-    constexpr uint16_t kCanBaseAiToPlcAnalog = 0x280;
-    constexpr uint16_t kCanBasePlcToAiTelemetry300 = 0x300;
-    constexpr uint16_t kCanBasePlcToAiTelemetry400 = 0x400;
-    constexpr uint32_t kCanBaseMask = 0x780;
-    constexpr uint32_t kCanNodeMask = 0x7F;
+    constexpr uint16_t CanBaseAiToPlcSwitch = 0x180;
+    constexpr uint16_t CanBasePlcToAiStatus = 0x200;
+    constexpr uint16_t CanBaseAiToPlcAnalog = 0x280;
+    constexpr uint16_t CanBasePlcToAiTelemetry300 = 0x300;
+    constexpr uint16_t CanBasePlcToAiTelemetry400 = 0x400;
+    constexpr uint32_t CanBaseMask = 0x780;
+    constexpr uint32_t CanNodeMask = 0x7F;
 
     struct RosCanFrame
     {
@@ -462,14 +462,14 @@ namespace arm_common_package
 
     inline bool apply_ai_command_frame(const RosCanFrame &frame, ArmMsg &status)
     {
-        const uint32_t base_id = frame.id & kCanBaseMask;
-        if (base_id == kCanBaseAiToPlcSwitch)
+        const uint32_t base_id = frame.id & CanBaseMask;
+        if (base_id == CanBaseAiToPlcSwitch)
         {
             status.raw.ai_to_plc_switch = frame.data;
             status.readable.ai_to_plc_switch = decode_ai_to_plc_switch(frame.data);
             return true;
         }
-        if (base_id == kCanBaseAiToPlcAnalog)
+        if (base_id == CanBaseAiToPlcAnalog)
         {
             status.raw.ai_to_plc_analog = frame.data;
             status.readable.ai_to_plc_analog = decode_ai_to_plc_analog(frame.data);
@@ -480,20 +480,20 @@ namespace arm_common_package
 
     inline bool apply_plc_feedback_frame(const RosCanFrame &frame, ArmMsg &status)
     {
-        const uint32_t base_id = frame.id & kCanBaseMask;
-        if (base_id == kCanBasePlcToAiStatus)
+        const uint32_t base_id = frame.id & CanBaseMask;
+        if (base_id == CanBasePlcToAiStatus)
         {
             status.raw.plc_to_ai_status = frame.data;
             status.readable.plc_to_ai_status = decode_plc_to_ai_status(frame.data);
             return true;
         }
-        if (base_id == kCanBasePlcToAiTelemetry300)
+        if (base_id == CanBasePlcToAiTelemetry300)
         {
             status.raw.plc_to_ai_telemetry_300 = frame.data;
             status.readable.plc_to_ai_telemetry_300 = decode_plc_to_ai_telemetry_300(frame.data);
             return true;
         }
-        if (base_id == kCanBasePlcToAiTelemetry400)
+        if (base_id == CanBasePlcToAiTelemetry400)
         {
             status.raw.plc_to_ai_telemetry_400 = frame.data;
             status.readable.plc_to_ai_telemetry_400 = decode_plc_to_ai_telemetry_400(frame.data);

@@ -154,11 +154,34 @@ namespace arm_camera_package
 
 int main(int argc, char **argv)
 {
-    rclcpp::init(argc, argv);
+    try
+    {
+        rclcpp::init(argc, argv);
 
-    auto node = std::make_shared<arm_camera_package::ArmCameraNode>(rclcpp::NodeOptions{});
-    rclcpp::spin(node);
+        auto node = std::make_shared<arm_camera_package::ArmCameraNode>(rclcpp::NodeOptions{});
+        auto executor = std::make_shared<rclcpp::executors::MultiThreadedExecutor>(rclcpp::ExecutorOptions(), 4);
+        executor->add_node(node);
+        executor->spin();
 
-    rclcpp::shutdown();
-    return 0;
+        rclcpp::shutdown();
+        return 0;
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Exception in main: " << e.what() << std::endl;
+        if (rclcpp::ok())
+        {
+            rclcpp::shutdown();
+        }
+        return 1;
+    }
+    catch (...)
+    {
+        std::cerr << "Unknown exception in main" << std::endl;
+        if (rclcpp::ok())
+        {
+            rclcpp::shutdown();
+        }
+        return 1;
+    }
 }
