@@ -14,6 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && update-locale LC_ALL=zh_CN.UTF-8 LANG=zh_CN.UTF-8 \
  && rm -rf /var/lib/apt/lists/*
 
+# 1. 安装依赖：CAN工具 + ROS 2 CAN包
+RUN apt-get update && apt-get install -y \
+    can-utils \
+    ros-humble-can-msgs \
+    ros-humble-ros2-socketcan \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV LANG=zh_CN.UTF-8
 ENV LC_ALL=zh_CN.UTF-8
 
