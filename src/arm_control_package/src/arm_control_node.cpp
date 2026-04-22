@@ -9,7 +9,7 @@
 #include "arm_common_package/arm_api.hpp"
 #include "arm_control_package/config.hpp"
 #include "arm_control_package/services/api_service.hpp"
-#include "arm_control_package/services/can_protocol_service.hpp"
+#include "arm_control_package/services/plc_service.hpp"
 #include "arm_ros_interfaces/msg/image_frame.hpp"
 
 namespace arm_control_package
@@ -27,16 +27,18 @@ public:
         const auto can_server_options = to_can_server_options(arm_config.can_server);
         const auto api_server_options = to_api_server_options(arm_config.api_server);
 
+        // 全局控制上下文，保存机械臂状态等信息，供各个服务使用
         control_context_ = std::make_shared<ControlContext>(arm_config.robot_id);
 
-        can_protocol_service_ = std::make_shared<CanProtocolService>(*this, can_server_options);
-        can_protocol_service_->register_on_change_handler([this](const ArmMsg status)
+        // plc服务
+        plc_service_ = std::make_shared<PlcService>(*this, can_server_options);
+        plc_service_->register_on_change_handler([this](const ArmMsg status)
         {
             // 更新控制上下文中的机械臂状态，供后续查询使用
             this->control_context_->set_arm_status(status);                   
         });
         
-        api_service_ = std::make_shared<ApiService>(api_server_options, can_protocol_service_, control_context_);
+        api_service_ = std::make_shared<ApiService>(api_server_options, plc_service_, control_context_);
         api_service_->register_handlers();
 
         init_device_subscription({1, 2});
@@ -62,9 +64,9 @@ private:
             std::string lidar_topic_name = "/hesai/lidar_points_" + std::to_string(device_id);
             auto lidar_subscription_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
                 lidar_topic_name, rclcpp::QoS(10),
-                [this](const sensor_msgs::msg::PointCloud2::SharedPtr msg)
+                [this, device_id](const sensor_msgs::msg::PointCloud2::SharedPtr msg)
                 {
-                    this->on_lidar_callback(std::move(msg));
+                    this->on_lidar_callback(device_id, std::move(msg));
                 }
             );
             lidar_subscriptions_.push_back(lidar_subscription_);
@@ -87,9 +89,9 @@ private:
         }
     }
 
-    void on_lidar_callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
+    void on_lidar_callback(const int device_id, const sensor_msgs::msg::PointCloud2::SharedPtr msg)
     {
-        std::cout << "Received PointCloud2 message, height: " << msg->height << ", width: " << msg->width << ", point_step: " << msg->point_step << std::endl;
+        std::cout << "Received PointCloud2 message from device " << device_id << ", height: " << msg->height << ", width: " << msg->width << ", point_step: " << msg->point_step << std::endl;
     }
 
     static WebSocketServer::Options to_api_server_options(const ApiServerConfig &config)
@@ -105,9 +107,9 @@ private:
         return options;
     }
 
-    static CanProtocolService::Options to_can_server_options(const CanServerConfig &config)
+    static PlcService::Options to_can_server_options(const CanServerConfig &config)
     {
-        CanProtocolService::Options options;
+        PlcService::Options options;
         options.can_receive_topic = config.receive_topic;
         options.can_transmit_topic = config.transmit_topic;
         options.qos_depth = config.qos_depth;
@@ -116,7 +118,7 @@ private:
     }
 
     std::shared_ptr<ControlContext> control_context_;
-    std::shared_ptr<CanProtocolService> can_protocol_service_;
+    std::shared_ptr<PlcService> plc_service_;
     std::shared_ptr<ApiService> api_service_;
 
     std::vector<rclcpp::Subscription<ImageFrameMsg>::SharedPtr> camera_subscriptions_;

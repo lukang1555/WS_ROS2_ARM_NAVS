@@ -11,7 +11,7 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include "arm_control_package/net/websocket_server.hpp"
-#include "arm_control_package/services/can_protocol_service.hpp"
+#include "arm_control_package/services/plc_service.hpp"
 #include "arm_control_package/base/control_context.hpp"
 
 namespace arm_control_package
@@ -26,9 +26,9 @@ namespace arm_control_package
     public:
         void register_handlers();
 
-        ApiService(WebSocketServer::Options options, std::shared_ptr<CanProtocolService> can_protocol_service, std::shared_ptr<ControlContext> control_context)
+        ApiService(WebSocketServer::Options options, std::shared_ptr<PlcService> plc_service, std::shared_ptr<ControlContext> control_context)
             : websocket_options_(options),
-              can_protocol_service_(can_protocol_service),
+              plc_service_(plc_service),
               control_context_(control_context)
         {
             websocket_server_ = std::make_unique<WebSocketServer>(
@@ -74,7 +74,7 @@ namespace arm_control_package
         std::string auth_cmd_identity;
         WebSocketServer::Options websocket_options_;
         std::unique_ptr<WebSocketServer> websocket_server_;
-        std::shared_ptr<CanProtocolService> can_protocol_service_;
+        std::shared_ptr<PlcService> plc_service_;
         std::shared_ptr<ControlContext> control_context_;
     };
 }

@@ -1,11 +1,11 @@
-#include "arm_control_package/services/can_protocol_service.hpp"
+#include "arm_control_package/services/plc_service.hpp"
 
 #include <algorithm>
 #include <utility>
 
 namespace arm_control_package
 {
-    CanProtocolService::CanProtocolService(rclcpp::Node &node, Options options)
+    PlcService::PlcService(rclcpp::Node &node, Options options)
         : node_(node),
           options_(std::move(options))
     {
@@ -14,16 +14,16 @@ namespace arm_control_package
         receive_sub_ = node_.create_subscription<CanRosMsg>(
             options_.can_receive_topic,
             qos,
-            std::bind(&CanProtocolService::on_can_receive, this, std::placeholders::_1));
+            std::bind(&PlcService::on_can_receive, this, std::placeholders::_1));
     }
 
-    ArmMsg CanProtocolService::get_status_snapshot() const
+    ArmMsg PlcService::get_status_snapshot() const
     {
         std::lock_guard<std::mutex> lock(status_mutex_);
         return status_;
     }
 
-    bool CanProtocolService::send_control_command(
+    bool PlcService::send_control_command(
         const std::string &cmd_type,
         const std::vector<int> &command_params,
         int node_id,
@@ -68,7 +68,7 @@ namespace arm_control_package
         return true;
     }
 
-    void CanProtocolService::on_can_receive(const typename CanRosMsg::SharedPtr msg)
+    void PlcService::on_can_receive(const typename CanRosMsg::SharedPtr msg)
     {
         RosCanFrame frame;
         frame.id = msg->id;
@@ -90,7 +90,7 @@ namespace arm_control_package
         }
     }
 
-    void CanProtocolService::publish_can_frame(const RosCanFrame &frame)
+    void PlcService::publish_can_frame(const RosCanFrame &frame)
     {
         CanRosMsg msg;
         msg.id = frame.id;
@@ -106,7 +106,7 @@ namespace arm_control_package
         transmit_pub_->publish(msg);
     }
 
-    bool CanProtocolService::decode_cmd_payload(
+    bool PlcService::decode_cmd_payload(
         const std::string &cmd_type,
         const std::vector<int> &command_params,
         uint16_t *base_id,

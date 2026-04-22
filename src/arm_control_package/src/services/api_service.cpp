@@ -52,7 +52,7 @@ namespace arm_control_package
                 {
                 case ArmCmdType::SWITCH:
                 case ArmCmdType::ANALOG:
-                    success = can_protocol_service_->send_control_command(cmd_type, command_params, node_id, nullptr, nullptr, &error);
+                    success = plc_service_->send_control_command(cmd_type, command_params, node_id, nullptr, nullptr, &error);
                     break;
                 default:
                     error = "unsupported cmd_type: " + cmd_type;

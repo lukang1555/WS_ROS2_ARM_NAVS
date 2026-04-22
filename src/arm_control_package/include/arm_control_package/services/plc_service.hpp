@@ -13,7 +13,7 @@
 
 namespace arm_control_package
 {
-    class CanProtocolService
+    class PlcService
     {
     using OnChangeHandler = std::function<void(const ArmMsg)>;
 
@@ -26,7 +26,7 @@ namespace arm_control_package
             uint8_t default_node_id{1};
         };
 
-        CanProtocolService(rclcpp::Node &node, Options options);
+        PlcService(rclcpp::Node &node, Options options);
 
         ArmMsg get_status_snapshot() const;
 

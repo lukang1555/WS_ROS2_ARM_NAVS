@@ -19,7 +19,7 @@ find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 
 add_executable(arm_control_node
   src/services/api_service.cpp
-  src/services/can_protocol_service.cpp
+  src/services/plc_service.cpp
   src/arm_control_node.cpp
 )
 
