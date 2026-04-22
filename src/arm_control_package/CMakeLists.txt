@@ -58,6 +58,11 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+install(
+  DIRECTORY launch
+  DESTINATION share/${PROJECT_NAME}
+)
+
 ament_export_dependencies(rclcpp ament_index_cpp can_msgs arm_common_package)
 ament_export_include_directories(include)
 

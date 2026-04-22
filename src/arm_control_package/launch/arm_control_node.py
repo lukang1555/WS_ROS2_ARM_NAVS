@@ -10,12 +10,8 @@ def generate_launch_description():
             package='arm_control_package',
             executable='arm_control_node',
             output='both',
-            parameters=[{
-                'can_interface': 'vcan0',  # 虚拟CAN接口
-                'enable_extended': False,  # ✅ CAN 2.0A
-                'can_bitrate': 250000,
-                'receive_timeout': 1.0,
-                'auto_start': True
-            }],
+            # parameters=[PathJoinSubstitution([
+            #     FindPackageShare('arm_camera_package')])
+            # ],
         )
     ])

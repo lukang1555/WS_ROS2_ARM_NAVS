@@ -42,6 +42,14 @@ public:
         api_service_->register_handlers();
 
         init_device_subscription({1, 2});
+
+        // 定时发送plc消息测试通信链路
+        // timer_ = create_wall_timer(std::chrono::milliseconds(1000), [this]() {
+        //     auto cmd_type = arm_cmd_type_to_string(ArmCmdType::SWITCH);
+        //     auto cmd_params = std::vector<int>{0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88};
+        //     plc_service_->send_control_command(cmd_type, cmd_params, -1, nullptr, nullptr, nullptr);
+        //     std::cout << "send can messages..." << std::endl;
+        // });
     }
 
     ~ArmControlNode() override = default;
@@ -116,6 +124,8 @@ private:
         options.default_node_id = config.default_node_id;
         return options;
     }
+
+    rclcpp::TimerBase::SharedPtr timer_;
 
     std::shared_ptr<ControlContext> control_context_;
     std::shared_ptr<PlcService> plc_service_;
