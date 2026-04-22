@@ -55,3 +55,32 @@ ros2 run arm_control_package arm_control_node
 - yaml-cpp
 
 如果是在新环境中使用，建议优先确保上述基础依赖和 ROS2 编译环境可用，再执行 `colcon build`。
+
+## docker构建
+```
+sudo docker run -it \
+  --pid=host \
+  --privileged \
+  --network=host \
+  --cap-add=NET_RAW \
+  --cap-add=NET_ADMIN \
+  -v /lib/modules:/lib/modules:ro \
+  -v /tmp/.X11-unix:/tmp/.X11-unix \
+  -v /run/user/1000:/run/user/1000 \
+  -v /home/ws_ros2_arm_navs:/home/ws_ros2_arm_navs \
+  -e XDG_RUNTIME_DIR=/run/user/1000 \
+  -e DISPLAY=$DISPLAY \
+  -e NVIDIA_VISIBLE_DEVICES=all \
+  -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video,graphics \
+  -e LANG=zh_CN.UTF-8 \
+  --gpus all \
+  --name xxx \
+  deepstream-ros2-humble:v1.2 \
+  bash
+```
+
+- 【可选】`-v /home/ws_ros2_arm_navs:/home/ws_ros2_arm_navs`: 自定义工程挂载目录
+- 【必填】`--name xxx`：容器名称
+- 【必填】`deepstream-ros2-humble:v1.2`: 镜像
+- 【可选】`-network=host`: 网络模式，host可能会造成多人开发时消息混乱，但不设置收不到can模拟消息
+- 其它参数用默认例子中的即可
