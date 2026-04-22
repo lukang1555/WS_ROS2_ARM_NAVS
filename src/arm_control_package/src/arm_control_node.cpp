@@ -10,6 +10,7 @@
 #include "arm_control_package/config.hpp"
 #include "arm_control_package/services/api_service.hpp"
 #include "arm_control_package/services/plc_service.hpp"
+#include "arm_control_package/services/camera_service.hpp"
 #include "arm_ros_interfaces/msg/image_frame.hpp"
 
 namespace arm_control_package
@@ -26,6 +27,7 @@ public:
         const ArmConfig arm_config = load_arm_config();
         const auto can_server_options = to_can_server_options(arm_config.can_server);
         const auto api_server_options = to_api_server_options(arm_config.api_server);
+        camera_service_ = std::make_shared<CameraService>(*this);
 
         // 全局控制上下文，保存机械臂状态等信息，供各个服务使用
         control_context_ = std::make_shared<ControlContext>(arm_config.robot_id);
@@ -52,7 +54,13 @@ public:
         // });
     }
 
-    ~ArmControlNode() override = default;
+    ~ArmControlNode() override
+    {
+        if (camera_service_ != nullptr)
+        {
+            camera_service_->stop();
+        }
+    }
 
 private:
     void init_device_subscription(std::vector<int> device_ids)
@@ -130,7 +138,8 @@ private:
     std::shared_ptr<ControlContext> control_context_;
     std::shared_ptr<PlcService> plc_service_;
     std::shared_ptr<ApiService> api_service_;
-
+    std::shared_ptr<CameraService> camera_service_;
+    
     std::vector<rclcpp::Subscription<ImageFrameMsg>::SharedPtr> camera_subscriptions_;
     std::vector<rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr> lidar_subscriptions_;
 
