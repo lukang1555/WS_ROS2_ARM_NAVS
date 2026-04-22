@@ -68,6 +68,8 @@ namespace arm_camera_package
                 {
                     this->on_http_control(msg);
                 });
+            control_result_pub_ = this->create_publisher<std_msgs::msg::String>(
+                "camera_http_control_result", rclcpp::QoS(10));
         }
 
         ~ArmCameraNode() override = default;
@@ -138,7 +140,8 @@ namespace arm_camera_package
 
             std_msgs::msg::String out;
             out.data = result.dump();
-            
+
+            control_result_pub_->publish(out);
             std::cout << "HTTP control result: " << out.data << std::endl;
         }
 
@@ -148,6 +151,7 @@ namespace arm_camera_package
         std::unordered_map<int, rclcpp::Publisher<ImageFrameMsg>::SharedPtr> device_publishers_;
 
         rclcpp::Subscription<std_msgs::msg::String>::SharedPtr control_sub_;
+        rclcpp::Publisher<std_msgs::msg::String>::SharedPtr control_result_pub_;
     };
 
 } // namespace arm_camera_package

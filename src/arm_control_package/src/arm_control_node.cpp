@@ -9,6 +9,7 @@
 #include "arm_control_package/config.hpp"
 #include "arm_control_package/services/api_service.hpp"
 #include "arm_control_package/services/can_protocol_service.hpp"
+#include "arm_control_package/services/camera_service.hpp"
 #include "arm_ros_interfaces/msg/image_frame.hpp"
 
 namespace arm_control_package
@@ -32,6 +33,7 @@ public:
         can_protocol_service_ = std::make_shared<CanProtocolService>(*this, can_server_options);
         api_service_ = std::make_shared<ApiService>(api_server_options, can_protocol_service_);
         api_service_->register_handlers(supported_apis);
+        camera_service_ = std::make_shared<CameraService>(*this);
 
         device_subscription_ = this->create_subscription<ImageFrameMsg>(
             "/hk/camera_1", rclcpp::QoS(10),
@@ -41,7 +43,13 @@ public:
             });
     }
 
-    ~ArmControlNode() override = default;
+    ~ArmControlNode() override
+    {
+        if (camera_service_ != nullptr)
+        {
+            camera_service_->stop();
+        }
+    }
 
 private:
     void on_device_callback(const ImageFrameMsg& frame)
@@ -83,6 +91,7 @@ private:
 
     std::shared_ptr<CanProtocolService> can_protocol_service_;
     std::shared_ptr<ApiService> api_service_;
+    std::shared_ptr<CameraService> camera_service_;
 
     rclcpp::Subscription<ImageFrameMsg>::SharedPtr device_subscription_;
 };
