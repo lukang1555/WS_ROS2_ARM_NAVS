@@ -14,6 +14,15 @@
             }
         },
         {
+            "name": "arm_control_package",
+            "type": "ros2",
+            "request": "launch",
+            "target": "${workspaceFolder}/src/arm_control_package/launch/arm_control_node.py",
+            "env": {
+                "PYTHONDONTWRITEBYTECODE": "1"
+            }
+        },
+        {
             "name": "hesai_ros_driver",
             "type": "ros2",
             "request": "launch",

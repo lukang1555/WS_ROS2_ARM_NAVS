@@ -35,6 +35,11 @@ namespace arm_control_package
         std::array<uint8_t, 8> data{{0, 0, 0, 0, 0, 0, 0, 0}};
         nlohmann::json decoded;
 
+        if (node_id < 0)
+        {
+            node_id = static_cast<int>(options_.default_node_id);
+        }
+
         if (!decode_cmd_payload(cmd_type, command_params, &base_id, &data, &decoded, error))
         {
             return false;

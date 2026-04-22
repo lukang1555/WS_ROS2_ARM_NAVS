@@ -26,10 +26,10 @@ struct ApiServerConfig
 
 struct CanServerConfig
 {
-    std::string receive_topic{"/ros2can/rx"};
-    std::string transmit_topic{"/ros2can/tx"};
-    int qos_depth{100};
-    uint8_t default_node_id{1};
+    std::string receive_topic{"/from_can_bus"};
+    std::string transmit_topic{"/to_can_bus"};
+    int qos_depth{10};
+    uint8_t default_node_id{0};
 };
 
 struct ArmConfig

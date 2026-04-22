@@ -1,9 +1,9 @@
 robot_id: "RB001"
 can_server:
-  receive_topic: "/ros2can/rx"
-  transmit_topic: "/ros2can/tx"
-  qos_depth: 100
-  default_node_id: 1
+  receive_topic: "/from_can_bus"
+  transmit_topic: "/to_can_bus"
+  qos_depth: 1
+  default_node_id: 0
 api_server:
   bind_address: "0.0.0.0"
   port: 9002

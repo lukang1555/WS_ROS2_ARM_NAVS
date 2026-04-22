@@ -20,10 +20,10 @@ namespace arm_control_package
     public:
         struct Options
         {
-            std::string can_receive_topic{"/ros2can/rx"};
-            std::string can_transmit_topic{"/ros2can/tx"};
-            int qos_depth{100};
-            uint8_t default_node_id{1};
+            std::string can_receive_topic{""};
+            std::string can_transmit_topic{""};
+            int qos_depth{10};
+            uint8_t default_node_id{0};
         };
 
         PlcService(rclcpp::Node &node, Options options);
