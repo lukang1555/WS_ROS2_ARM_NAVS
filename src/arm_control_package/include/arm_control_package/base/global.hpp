@@ -54,6 +54,28 @@ namespace arm_control_package
         TELEMETRY_400 = 5,
     };
 
+    inline std::string job_status_to_string(JobStatus status)
+    {
+        switch (status)
+        {
+        case JobStatus::None:
+            return "None";
+        case JobStatus::ACCEPTED:
+            return "ACCEPTED";
+        case JobStatus::RUNNING:
+            return "RUNNING";
+        case JobStatus::INTERRUPTED:
+            return "INTERRUPTED";
+        case JobStatus::DONE:
+            return "DONE";
+        case JobStatus::FAILED:
+            return "FAILED";
+        default:
+            return "UNKNOWN";
+        }
+    }
+
+
 
     inline ArmCmdType parse_arm_cmd_type(const std::string &cmd_type)
     {

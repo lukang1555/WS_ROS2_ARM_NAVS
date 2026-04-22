@@ -26,6 +26,18 @@ namespace arm_control_package
     public:
         void register_handlers();
 
+        void send_message(arm_common_package::MessageEnvelope message)
+		{
+			websocket_server_->send_message(std::move(message));
+		}
+
+        std::string get_identity() const
+        {
+            return websocket_options_.identity;
+        }
+
+        void register_task_handler(WebSocketServer::ApiHandler handler);
+
         ApiService(WebSocketServer::Options options, std::shared_ptr<PlcService> plc_service, std::shared_ptr<ControlContext> control_context)
             : websocket_options_(options),
               plc_service_(plc_service),

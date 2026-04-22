@@ -69,6 +69,15 @@ namespace arm_control_package
 			ensure_api_pool(api, options.priority);
 		}
 
+		void send_message(arm_common_package::MessageEnvelope message)
+		{
+			normalize_outgoing(message);
+			for (const auto &session : get_active_sessions())
+			{
+				send_message(message, session);
+			}
+		}
+
 		~WebSocketServer()
 		{
 			stop();
@@ -197,6 +206,31 @@ namespace arm_control_package
 			}
 		}
 
+		void add_session(const std::shared_ptr<SessionContext> &session)
+		{
+			std::lock_guard<std::mutex> lock(session_mutex_);
+			sessions_.push_back(session);
+		}
+
+		std::vector<std::shared_ptr<SessionContext>> get_active_sessions()
+		{
+			std::vector<std::shared_ptr<SessionContext>> active_sessions;
+			std::lock_guard<std::mutex> lock(session_mutex_);
+			for (auto iter = sessions_.begin(); iter != sessions_.end();)
+			{
+				auto session = iter->lock();
+				if (!session || !session->active.load())
+				{
+					iter = sessions_.erase(iter);
+					continue;
+				}
+
+				active_sessions.push_back(std::move(session));
+				++iter;
+			}
+			return active_sessions;
+		}
+
 		void accept_loop()
 		{
 			while (running_.load())
@@ -233,6 +267,8 @@ namespace arm_control_package
 				log("WARN", "websocket handshake failed: " + ec.message());
 				return;
 			}
+
+			add_session(session);
 
 			while (running_.load() && session->active.load())
 			{
@@ -580,6 +616,9 @@ namespace arm_control_package
 
 		std::mutex pool_mutex_;
 		std::unordered_map<std::string, std::shared_ptr<WorkerPool>> api_pools_;
+
+		std::mutex session_mutex_;
+		std::vector<std::weak_ptr<SessionContext>> sessions_;
 
 		std::atomic<bool> running_{false};
 		boost::asio::io_context ioc_;

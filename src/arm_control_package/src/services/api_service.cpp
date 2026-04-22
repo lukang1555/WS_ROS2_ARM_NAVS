@@ -75,4 +75,13 @@ namespace arm_control_package
             },
             WebSocketServer::HandlerOptions{WebSocketServer::ApiPriority::High});
     }
+
+
+    void ApiService::register_task_handler(WebSocketServer::ApiHandler handler)
+    {
+        register_if_enabled(
+            ArmApi::ArmControlCmd,
+            std::move(handler),
+            WebSocketServer::HandlerOptions{WebSocketServer::ApiPriority::High});
+    }
 }
