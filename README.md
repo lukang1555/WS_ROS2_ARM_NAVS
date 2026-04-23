@@ -91,3 +91,17 @@ sudo docker run -it \
 - 【必填】`deepstream-ros2-humble:v1.2`: 镜像
 - 【可选】`-network=host`: 网络模式，host可能会造成多人开发时消息混乱，但不设置收不到can模拟消息
 - 其它参数用默认例子中的即可
+
+## CAN2.0a模拟
+### 宿主机创建虚拟CAN
+```
+sudo ip link add dev vcan0 type vcan
+sudo ip link set up vcan0
+```
+
+### 用 can-utils 交叉验证
+```
+# 监听vcan0
+candump vcan0
+cansend vcan0 123#1122334455667788
+```
