@@ -364,13 +364,11 @@ namespace arm_camera_package
         if (prefer_deepstream_decoder_)
         {
             ss << "rtspsrc location=" << uri
-               << " protocols=tcp latency=0 do-rtsp-keep-alive=true do-rtcp=true retry=10000 name=src "
-               << "src. ! application/x-rtp,media=video,encoding-name=H265 ! "
-               << "rtph265depay ! h265parse ! nvv4l2decoder ! "
-               << "queue max-size-buffers=1 leaky=downstream ! "
-               << "nvvideoconvert ! video/x-raw,format=BGRx ! "
-               << "videoconvert ! video/x-raw,format=BGR ! "
-                    << "appsink name=camera_sink emit-signals=true sync=false max-buffers=1 drop=true";
+                << " protocols=tcp latency=0 do-rtsp-keep-alive=true retry=10000 ! "
+                << "application/x-rtp,media=video,encoding-name=H265 ! "
+                << "rtph265depay ! h265parse ! nvv4l2decoder ! "
+                << "nvvideoconvert ! video/x-raw,format=BGR ! "
+                << "appsink name=camera_sink emit-signals=true sync=false max-buffers=1 drop=true";
         }
         else
         {

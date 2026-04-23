@@ -4,6 +4,13 @@
 
 这个仓库主要面向机械臂视觉感知、控制通讯和激光雷达接入，基于 ROS2 进行模块化组织。
 
+## 运行环境
+- 操作系统：ubunut 22.04
+- docker：29.4.1
+- 镜像：deepstream-ros2-humble:v1.2 
+- cuda: Driver Version: 570.211.01 / CUDA Version: 12.8 (CUDA最低12.6)
+- nvidia container toolkit: 1.19.0
+
 ## 目录说明
 
 `src` 下当前包含以下核心包：
