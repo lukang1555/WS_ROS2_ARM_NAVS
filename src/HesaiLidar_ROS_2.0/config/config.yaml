@@ -18,7 +18,7 @@ lidar:
         recv_point_cloud_timeout: -1                  # The timeout of receiving point cloud
         ptc_connect_timeout: -1                       # The timeout of ptc connection
 
-        host_ip_address: "10.0.0.202"
+        host_ip_address: "10.0.0.201"
         fault_message_port: 0
 
         standby_mode: -1                              # The standby mode: [-1] is invalit [0] in operation [1] standby

@@ -1,6 +1,6 @@
 #include <memory>
 #include <vector>
-
+#include <Eigen/Dense>
 #include <rclcpp/rclcpp.hpp>
 
 #include <opencv2/opencv.hpp>
@@ -12,6 +12,9 @@
 #include "arm_control_package/services/plc_service.hpp"
 #include "arm_control_package/services/camera_service.hpp"
 #include "arm_ros_interfaces/msg/image_frame.hpp"
+#include "arm_control_package/vision_worker.hpp"
+#include "arm_control_package/lidar_worker.hpp"
+#include "std_msgs/msg/float64_multi_array.hpp"
 
 namespace arm_control_package
 {
@@ -27,11 +30,9 @@ public:
         const ArmConfig arm_config = load_arm_config();
         const auto can_server_options = to_can_server_options(arm_config.can_server);
         const auto api_server_options = to_api_server_options(arm_config.api_server);
-        camera_service_ = std::make_shared<CameraService>(*this);
-
+        // camera_service_ = std::make_shared<CameraService>(*this);
         // 全局控制上下文，保存机械臂状态等信息，供各个服务使用
         control_context_ = std::make_shared<ControlContext>(arm_config.robot_id);
-
         // plc服务
         plc_service_ = std::make_shared<PlcService>(*this, can_server_options);
         plc_service_->register_on_change_handler([this](const ArmMsg status)
@@ -39,11 +40,13 @@ public:
             // 更新控制上下文中的机械臂状态，供后续查询使用
             this->control_context_->set_arm_status(status);                   
         });
-        
         api_service_ = std::make_shared<ApiService>(api_server_options, plc_service_, control_context_);
         api_service_->register_handlers();
-
+        base_cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("/lidar_base_points", 10);
+        lidar_worker_ = std::make_shared<LidarWorker>(base_cloud_pub_);
+        vision_worker_ = std::make_shared<VisionWorker>();
         init_device_subscription({1, 2});
+        
 
         // 定时发送plc消息测试通信链路
         // timer_ = create_wall_timer(std::chrono::milliseconds(1000), [this]() {
@@ -61,7 +64,6 @@ public:
             camera_service_->stop();
         }
     }
-
 private:
     void init_device_subscription(std::vector<int> device_ids)
     {
@@ -86,9 +88,18 @@ private:
                 }
             );
             lidar_subscriptions_.push_back(lidar_subscription_);
-
             std::cout << "Subscribed to camera topic: " << camera_topic_name << ", lidar topic: " << lidar_topic_name << std::endl;
         }
+        // ================= 添加在这里 =================
+        // 测试专用：强行塞入一个单位矩阵，打破 if 语句的僵局
+        this->lidar_worker_->update_plc_data({
+            1.0, 0.0, 0.0, 0.0, 
+            0.0, 1.0, 0.0, 0.0, 
+            0.0, 0.0, 1.0, 0.0, 
+            0.0, 0.0, 0.0, 1.0
+        });
+        std::cout << "\033[1;33m[测试] 已强行注入初始 PLC 单位矩阵，准备开始输出转换点云！\033[0m" << std::endl;
+        // ==============================================
     }
 
     void on_camera_callback(const ImageFrameMsg& frame)
@@ -101,13 +112,30 @@ private:
 
         if (frame.data_size > 0)
         {
-            cv::imwrite("/home/ws_ros2_arm_navs/src/frame.jpg", cv::Mat(frame.height, frame.width, CV_8UC3, const_cast<uint8_t *>(frame.data.data())));
-        }
+            // cv::imwrite("/home/ws_ros2_arm_navs/src/frame.jpg", cv::Mat(frame.height, frame.width, CV_8UC3, const_cast<uint8_t *>(frame.data.data())));
+            cv::Mat current_frame(frame.height, frame.width, CV_8UC3, const_cast<uint8_t *>(frame.data.data()));
+            // vision_worker_->push_image(current_frame.clone());
+            if (vision_worker_ != nullptr) {
+                vision_worker_->push_image(current_frame.clone());
+            } else {
+                std::cout << "[ERROR] 视觉工人(vision_worker_)不存在！请检查构造函数是否实例化！" << std::endl;
+            }
+        }//改成把图片输出到其他文件中，然后开个线程对图片处理
     }
 
     void on_lidar_callback(const int device_id, const sensor_msgs::msg::PointCloud2::SharedPtr msg)
     {
-        std::cout << "Received PointCloud2 message from device " << device_id << ", height: " << msg->height << ", width: " << msg->width << ", point_step: " << msg->point_step << std::endl;
+        std::cout << "Received PointCloud2 message from device " << device_id 
+                  << ", height: " << msg->height 
+                  << ", width: " << msg->width << std::endl;
+                  
+        // 丢入后台线程进行异步矩阵乘法处理
+        if (lidar_worker_ != nullptr) {
+            lidar_worker_->push_cloud(msg);
+        } else {
+            std::cout << "[ERROR] lidar_worker_ 未实例化！" << std::endl;
+        }
+        //std::cout << "Received PointCloud2 message from device " << device_id << ", height: " << msg->height << ", width: " << msg->width << ", point_step: " << msg->point_step << std::endl;
     }
 
     static WebSocketServer::Options to_api_server_options(const ApiServerConfig &config)
@@ -134,12 +162,15 @@ private:
     }
 
     rclcpp::TimerBase::SharedPtr timer_;
-
+    rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr base_cloud_pub_;
+    rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr mock_plc_sub_;
+    
+    std::shared_ptr<arm_control_package::LidarWorker> lidar_worker_;
     std::shared_ptr<ControlContext> control_context_;
     std::shared_ptr<PlcService> plc_service_;
     std::shared_ptr<ApiService> api_service_;
     std::shared_ptr<CameraService> camera_service_;
-    
+    std::shared_ptr<VisionWorker> vision_worker_;
     std::vector<rclcpp::Subscription<ImageFrameMsg>::SharedPtr> camera_subscriptions_;
     std::vector<rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr> lidar_subscriptions_;
 

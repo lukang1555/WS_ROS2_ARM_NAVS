@@ -370,13 +370,27 @@ namespace arm_camera_package
                 << "nvvideoconvert ! video/x-raw,format=BGR ! "
                 << "appsink name=camera_sink emit-signals=true sync=false max-buffers=1 drop=true";
         }
-        else
-        {
-            //  软解码通道
-            ss << "rtspsrc location=" << uri << " protocols=tcp latency=0 ! "
-               << "rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR ! "
-               << "appsink name=camera_sink sync=false emit-signals=true max-buffers=1 drop=true";
-        }
+        else {
+    // 🚀 这是一个针对高分辨率 H.265 优化的通用软件解码管线
+           ss.str(""); // 先清空流，防止之前拼接了奇怪的东西
+           ss << "rtspsrc location=" << uri << " protocols=tcp latency=500 ! " // 延迟调大到500ms，增加稳定性
+              << "rtph265depay ! h265parse ! "
+              << "queue max-size-buffers=100 max-size-bytes=104857600 ! " // 🚀 关键：给100MB的缓冲区
+              << "avdec_h265 ! "
+              << "videoconvert ! "
+              << "video/x-raw,format=BGR ! "
+              << "appsink name=camera_sink sync=false emit-signals=true max-buffers=2 drop=true";
+    
+    // 在这下面加一行打印，看看最终拼出来的是什么
+              std::cout << "DEBUG PIPE: " << ss.str() << std::endl;
+        }   
+        // else
+        // {
+        //     //  软解码通道
+        //     ss << "rtspsrc location=" << uri << " protocols=tcp latency=0 ! "
+        //        << "rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR ! "
+        //        << "appsink name=camera_sink sync=false emit-signals=true max-buffers=1 drop=true";
+        // }
         return ss.str();
     }
 

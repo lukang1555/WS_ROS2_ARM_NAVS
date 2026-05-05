@@ -10,7 +10,14 @@ devices:
     connection_timeout_ms: 8000
     publish_topic: "/hk/camera_1"
     control_topic: "/hk/cmd/camera_1"
-
+vision_parameters:
+  marker_size_m: 0.1
+  camera_matrix: [1000.0, 0.0, 640.0, 0.0, 1000.0, 360.0, 0.0, 0.0, 1.0]
+  dist_coeffs: [0.0, 0.0, 0.0, 0.0, 0.0]
+  t_cam2gripper: [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+  
+lidar_parameters:
+  t_lidar2gripper: [1.0, 0.0, 0.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.2, 0.0, 0.0, 0.0, 1.0]
   # - device_id: 2
   #   device_name: "rear_gate"
   #   stream_uri: "rtsp://admin:123456@192.168.1.65:554/Streaming/Channels/101"

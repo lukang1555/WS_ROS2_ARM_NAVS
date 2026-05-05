@@ -10,6 +10,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(yaml-cpp REQUIRED)
+find_package(OpenCV REQUIRED)
+find_package(cv_bridge REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(ament_index_cpp REQUIRED)
 find_package(can_msgs REQUIRED)
@@ -17,6 +20,14 @@ find_package(arm_common_package REQUIRED)
 find_package(arm_ros_interfaces REQUIRED)
 find_package(Boost REQUIRED COMPONENTS system)
 find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
+find_package(sensor_msgs REQUIRED)
+find_package(PCL REQUIRED)
+find_package(pcl_conversions REQUIRED)
+
+
+include_directories(include ${PCL_INCLUDE_DIRS})
+link_directories(${PCL_LIBRARY_DIRS})
+add_definitions(${PCL_DEFINITIONS})
 
 add_library(arm_control_camera_service
   src/services/camera_service.cpp
@@ -38,6 +49,10 @@ add_executable(arm_control_node
   src/services/plc_service.cpp
   src/services/camera_service.cpp
   src/arm_control_node.cpp
+  src/vision_target_solver.cpp
+  src/vision_worker.cpp
+  src/lidar_transformer.cpp
+  src/lidar_worker.cpp
 )
 
 add_executable(camera_ptz_test_node
@@ -76,6 +91,10 @@ ament_target_dependencies(arm_control_node
   can_msgs
   arm_common_package
   arm_ros_interfaces
+  cv_bridge
+  OpenCV
+  yaml-cpp
+  pcl_conversions
 )
 
 ament_target_dependencies(camera_ptz_test_node
