@@ -15,5 +15,6 @@
         "/opt/ros/humble/local/lib/python3.10/dist-packages",
         "/opt/tritonserver/backends/dali/wheel/dali",
         ""
-    ]
+    ],
+    "cmake.sourceDirectory": "/home/ws_ros2_arm_navs/src/HesaiLidar_ROS_2.0"
 }

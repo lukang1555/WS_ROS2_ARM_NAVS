@@ -3,9 +3,13 @@
 #include <Eigen/Dense>
 #include <rclcpp/rclcpp.hpp>
 
+//2.0
+#include <tf2_ros/transform_broadcaster.h>
+#include <geometry_msgs/msg/transform_stamped.hpp>
+
 #include <opencv2/opencv.hpp>
 #include "sensor_msgs/msg/point_cloud2.hpp"
-
+#include <octomap_msgs/msg/octomap.hpp>
 #include "arm_common_package/arm_api.hpp"
 #include "arm_control_package/config.hpp"
 #include "arm_control_package/services/api_service.hpp"
@@ -42,9 +46,19 @@ public:
         });
         api_service_ = std::make_shared<ApiService>(api_server_options, plc_service_, control_context_);
         api_service_->register_handlers();
-        base_cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("/lidar_base_points", 10);
-        lidar_worker_ = std::make_shared<LidarWorker>(base_cloud_pub_);
-        vision_worker_ = std::make_shared<VisionWorker>();
+
+        //1.0
+        // auto octomap_pub = this->create_publisher<sensor_msgs::msg::PointCloud2>("/lidar_base_points", 10);
+        // lidar_worker_ = std::make_shared<LidarWorker>(octomap_pub);
+
+        //2.0
+        tf_broadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(*this);
+
+        auto octomap_pub = this->create_publisher<sensor_msgs::msg::PointCloud2>("/lidar_base_points", 10);
+        auto vision_target_pub = this->create_publisher<geometry_msgs::msg::PointStamped>("/vision/target_base_pos", 10);
+        lidar_worker_ = std::make_shared<LidarWorker>(octomap_pub, tf_broadcaster_);
+        vision_worker_ = std::make_shared<VisionWorker>(vision_target_pub);
+
         init_device_subscription({1, 2});
         
 
@@ -90,16 +104,14 @@ private:
             lidar_subscriptions_.push_back(lidar_subscription_);
             std::cout << "Subscribed to camera topic: " << camera_topic_name << ", lidar topic: " << lidar_topic_name << std::endl;
         }
-        // ================= 添加在这里 =================
-        // 测试专用：强行塞入一个单位矩阵，打破 if 语句的僵局
+
         this->lidar_worker_->update_plc_data({
-            1.0, 0.0, 0.0, 0.0, 
-            0.0, 1.0, 0.0, 0.0, 
-            0.0, 0.0, 1.0, 0.0, 
-            0.0, 0.0, 0.0, 1.0
+            1.0, 0.0, 0.0, 2.0,  // 第 4 个数是 X 轴平移 2 米
+            0.0, 1.0, 0.0, 2.0,  // 第 8 个数是 Y 轴平移 2 米
+            0.0, 0.0, 1.0, 2.0,  // 第 12 个数是 Z 轴平移 2 米
+            0.0, 0.0, 0.0, 1.0   // 最后一行必须是 0, 0, 0, 1
         });
-        std::cout << "\033[1;33m[测试] 已强行注入初始 PLC 单位矩阵，准备开始输出转换点云！\033[0m" << std::endl;
-        // ==============================================
+        std::cout << "\033[1;33m[测试] 已强行注入平移矩阵，点云应偏移 2 米！\033[[0m" << std::endl;
     }
 
     void on_camera_callback(const ImageFrameMsg& frame)
@@ -129,7 +141,6 @@ private:
                   << ", height: " << msg->height 
                   << ", width: " << msg->width << std::endl;
                   
-        // 丢入后台线程进行异步矩阵乘法处理
         if (lidar_worker_ != nullptr) {
             lidar_worker_->push_cloud(msg);
         } else {
@@ -162,8 +173,12 @@ private:
     }
 
     rclcpp::TimerBase::SharedPtr timer_;
-    rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr base_cloud_pub_;
+    rclcpp::Publisher<octomap_msgs::msg::Octomap>::SharedPtr base_cloud_pub_;
+    rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr vision_target_pub_;
+    // rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr base_cloud_pub_;
     rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr mock_plc_sub_;
+//2.0
+    std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
     
     std::shared_ptr<arm_control_package::LidarWorker> lidar_worker_;
     std::shared_ptr<ControlContext> control_context_;
@@ -173,6 +188,8 @@ private:
     std::shared_ptr<VisionWorker> vision_worker_;
     std::vector<rclcpp::Subscription<ImageFrameMsg>::SharedPtr> camera_subscriptions_;
     std::vector<rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr> lidar_subscriptions_;
+
+    
 
 };
 

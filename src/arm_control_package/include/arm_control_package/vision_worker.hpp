@@ -7,12 +7,14 @@
 #include <memory>
 #include <opencv2/opencv.hpp>
 #include "arm_control_package/vision_target_solver.hpp"
+#include <geometry_msgs/msg/point_stamped.hpp> 
+#include <rclcpp/rclcpp.hpp>
 
 namespace arm_control_package {
 
 class VisionWorker {
 public:
-    VisionWorker();
+    VisionWorker(rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr target_pub);
     ~VisionWorker();
 
     void push_image(const cv::Mat& img);
@@ -27,6 +29,7 @@ private:
     std::condition_variable condition_;
     bool stop_thread_;
     std::thread worker_thread_;
+    rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr target_pub_;
 };
 
 } // namespace arm_control_package

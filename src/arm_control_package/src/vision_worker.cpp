@@ -4,7 +4,8 @@
 
 namespace arm_control_package {
 
-VisionWorker::VisionWorker() : stop_thread_(false) {
+VisionWorker::VisionWorker(rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr target_pub) 
+    : stop_thread_(false), target_pub_(target_pub){
     
     arm_camera_package::VisionConfig v_config;
 
@@ -82,6 +83,17 @@ void VisionWorker::process_loop() {
         if (is_detected) {
             std::cout << "[VisionWorker] 🎯 抓取目标锁定！X: " << target_pos.x 
                       << ", Y: " << target_pos.y << ", Z: " << target_pos.z << std::endl;
+            if (target_pub_) {
+                geometry_msgs::msg::PointStamped msg;
+                msg.header.stamp = rclcpp::Clock(RCL_ROS_TIME).now();
+                msg.header.frame_id = "crane_base"; // 👈 明确告诉系统这是相对于基座的坐标
+                
+                msg.point.x = target_pos.x;
+                msg.point.y = target_pos.y;
+                msg.point.z = target_pos.z;
+                
+                target_pub_->publish(msg);
+            }
         }
 
         // 处理并画好坐标轴后，保存图片

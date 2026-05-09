@@ -23,7 +23,11 @@ find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 find_package(sensor_msgs REQUIRED)
 find_package(PCL REQUIRED)
 find_package(pcl_conversions REQUIRED)
-
+find_package(octomap REQUIRED)
+find_package(octomap_msgs REQUIRED)
+#2.0
+find_package(tf2_ros REQUIRED)
+find_package(geometry_msgs REQUIRED)
 
 include_directories(include ${PCL_INCLUDE_DIRS})
 link_directories(${PCL_LIBRARY_DIRS})
@@ -57,6 +61,15 @@ add_executable(arm_control_node
 
 add_executable(camera_ptz_test_node
   src/camera_ptz_test_node.cpp
+)
+
+add_executable(imu_advanced_tracker
+  src/imu_advanced_tracker.cpp
+)
+
+ament_target_dependencies(imu_advanced_tracker
+  rclcpp
+  sensor_msgs
 )
 
 target_include_directories(arm_control_node
@@ -95,6 +108,12 @@ ament_target_dependencies(arm_control_node
   OpenCV
   yaml-cpp
   pcl_conversions
+  octomap        
+  octomap_msgs
+
+  #2.0
+  tf2_ros           
+  geometry_msgs
 )
 
 ament_target_dependencies(camera_ptz_test_node
@@ -102,8 +121,9 @@ ament_target_dependencies(camera_ptz_test_node
   std_msgs
 )
 
+
 install(
-  TARGETS arm_control_camera_service arm_control_node camera_ptz_test_node
+  TARGETS arm_control_camera_service arm_control_node camera_ptz_test_node imu_advanced_tracker
   EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
@@ -148,3 +168,4 @@ if(BUILD_TESTING)
 endif()
 
 ament_package()
+
